@@ -300,25 +300,27 @@ def write_memo(results: Path, memo_rows: dict) -> None:
         f"The fee cut raises orders by about **{t['orders_lift'] * 100:.1f}%** across the city, but "
         f"because couriers are shared it also lengthens every delivery by **{t['eta_min']:.1f} minutes** "
         f"and raises the late-delivery rate by **{t['late_pp']:.1f} points** (from "
-        f"{lvl['late_pct']:.1f}% to {late_now:.1f}%). That breaches the pre-registered guardrails "
-        f"({guard}). It also costs 1,000 KRW of contribution on every order (contribution per completed "
+        f"{lvl['late_pct']:.1f}% to {late_now:.1f}%). That breaches the pre-specified guardrails "
+        f"({guard}; margins set after a pilot, before the final runs). It also costs 1,000 KRW of "
+        "contribution on every order (contribution per completed "
         f"order {lvl['contribution_per_order']:,.0f} -> {margin_now:,.0f} KRW).",
         "",
         "The customer-level A/B test reads this very differently: it reports a "
         f"**{d_ab['orders_lift']['mean_estimate'] * 100:.1f}%** order lift on average across 500 "
         f"simulated runs, overstating the true lift by **{overstatement * 100:.0f}%**, and it sees "
         f"**no delivery-time cost** ({d_ab['eta_min']['mean_estimate']:+.2f} min), because treated "
-        "and control customers wait for the same couriers. Read with the same pre-registered decision "
+        "and control customers wait for the same couriers. Read with the same pre-specified decision "
         f"rule, the customer A/B says SHIP in **{ship_share:.1f}%** of runs and detects the "
         f"late-delivery increase (95% CI above zero) in {d_ab['late_pp']['rejection_rate'] * 100:.1f}%. "
         "The city-wide switchback, which compares whole-city time windows so both arms get their own "
         f"courier congestion, says DON'T SHIP in **{dc['switchback_city'].get(DONT_SHIP, 0) * 100:.1f}%** "
         "of runs and detects the late-delivery increase in "
         f"{d_sb['late_pp']['rejection_rate'] * 100:.1f}%. In the other "
-        f"{(1 - d_sb['late_pp']['rejection_rate']) * 100:.1f}% its DON'T SHIP comes from CIs too wide "
-        "to rule out harm, not from a detected harm: it is close to unbiased but under-powered at two "
-        f"weeks (about {d_sb['late_pp']['weeks_for_80pct_power']:.1f} weeks for 80% power on the "
-        "late-delivery effect).",
+        f"{(1 - d_sb['late_pp']['rejection_rate']) * 100:.1f}% of runs its late-delivery CI includes "
+        "zero, so a DON'T SHIP there comes from CIs too wide to rule out harm, not from a detected "
+        "late-delivery increase: the design is close to unbiased but under-powered at two weeks (about "
+        f"{d_sb['late_pp']['weeks_for_80pct_power_sd']:.1f} weeks for 80% power on the late-delivery "
+        "effect, from the spread of its estimates across runs).",
         "",
         "## What each test reported (one run each, the first replication; not selected)",
         "",

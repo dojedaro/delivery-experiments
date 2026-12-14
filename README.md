@@ -6,32 +6,45 @@ Why: customers in test and control share the same couriers, so the control group
 
 [![CI](https://github.com/dojedaro/delivery-experiments/actions/workflows/ci.yml/badge.svg)](https://github.com/dojedaro/delivery-experiments/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-![CPU only](https://img.shields.io/badge/runs%20on-CPU%2C%203--5%20min-lightgrey)
+![CPU only](https://img.shields.io/badge/runs%20on-CPU%2C%205--7%20min-lightgrey)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Results at a glance** (500 simulated two-week experiments per design; details in [Results](#results)):
+![Each design's estimate over 500 simulated experiments vs. the true effect](results/bias_by_design.png)
 
-- **Fee cut.** The customer A/B test reports +11.9% orders (truth +8.7%) and +0.04 minutes of
-  delivery time (truth +2.98, with +6.9 points of late deliveries). Under a pre-registered
-  decision rule it says SHIP in 75.8% of runs; the right call is DON'T SHIP.
-- **Batching.** The customer A/B test reports deliveries 1.41 minutes *slower*; the truth is
-  1.78 minutes *faster*. It says DON'T SHIP in 100% of runs; the right call is SHIP.
-- **City-wide switchback** (whole city alternates every 7 hours, first hour of each window not
-  scored): on both changes its average estimate is within 0.13 points of the true order lift,
-  0.03 minutes of the true delivery-time effect and 0.10 points of the true late-delivery effect.
-  Its delivery-time standard error is 7× the A/B test's.
-- **Its usual (CR1) confidence intervals are too narrow** with only 14 days as clusters.
-  Randomization inference fixes the A/A false-positive rate on orders (9.0% → 5.6%) but not
-  delivery-time coverage on real effects (79–87% instead of 95%).
-- **Two weeks is too short** for the switchback to settle the guardrails: about 5 weeks for the
-  fee cut's late-delivery effect and about 10 for batching's delivery-time effect at 80% power.
-- **Toolkit checks:** CUPED cuts variance 42% (customers) and 74% (zones); peeking daily at an
-  A/A test gives 16.9% false positives, against 4.4% for O'Brien-Fleming and 1.4% for mSPRT.
+Average over 500 simulated two-week experiments per design
+([`results/design_comparison.csv`](results/design_comparison.csv),
+[`results/ground_truth.json`](results/ground_truth.json)):
+
+| | Truth | Customer A/B | City-wide switchback |
+|---|---|---|---|
+| Fee cut: orders | +8.7% | +11.9% | +8.6% (truth on its measured minutes: +8.5%) |
+| Fee cut: delivery time | +2.98 min | +0.04 | +3.16 (truth on its measured minutes: +3.18) |
+| Batching: delivery time | −1.78 min | +1.41 | −2.00 (truth on its measured minutes: −1.97) |
+| Right call made (fee cut / batching) | | 24.2% / 0% | 99.8% / 5.4% |
+
+The switchback does not score the first hour of each 7-hour window (burn-in), so its truth is the
+effect on the minutes it measures; the full-day truth is in the Truth column. "Right call" uses
+a pre-specified decision rule (margins set after a pilot, before the final runs): the fee cut
+should not ship, batching should.
+
+- **The switchback's price is noise.** On average it lands within 0.13 points of the true order
+  lift, 0.03 minutes of the true delivery-time effect and about 0.1 points of the true
+  late-delivery effect, but its delivery-time estimates vary 9× more from run to run than the
+  A/B test's (SD 1.85 vs. 0.21 minutes).
+- **Its intervals are too narrow with only 14 days as clusters.** Randomization inference fixes
+  the A/A false-positive rate on orders (9.0% → 5.6%) but not delivery-time coverage on real
+  effects (81–87% instead of 95%).
+- **Two weeks is too short** to settle the guardrails: about 5 weeks for the fee cut's
+  late-delivery effect and about 10 for batching's delivery-time effect at 80% power.
+
+```bash
+pip install -e ".[dev]"
+python -m deliveryexp.run all
+pytest -q
+```
 
 Everything is synthetic and the parameters are chosen, not fitted: see
 [What this does not show](#what-this-does-not-show).
-
-![Each design's estimate over 500 simulated experiments vs. the true effect](results/bias_by_design.png)
 
 ## Recommendation for this launch
 
@@ -104,6 +117,9 @@ share of 95% CIs that contain the truth (Monte Carlo SE about ±1 point). Source
   delivery-time cost (+1.50 vs. +2.99 min).
 - **The city-wide switchback is close to unbiased but its standard CIs are too narrow** (next
   table). At two weeks it is under-powered for the guardrails.
+- **Toolkit checks:** CUPED cuts variance 42% (customers) and 74% (zones); peeking daily at an
+  A/A test gives 16.9% false positives, against 4.4% for O'Brien-Fleming and 1.4% for mSPRT
+  (sections below).
 
 **Inference for the city-wide switchback: CR1 vs. CR2 vs. randomization inference.** 500
 replications each; Monte Carlo SE about ±1.0 point on a 5% rate and ±1.3 points on a 90%
@@ -120,13 +136,13 @@ Randomization inference re-runs the design's own window assignment 1,000 times o
 outcomes and compares the studentized statistic. That makes the A/A test exact (the sharp null
 holds there), and it brings the orders false-positive rate from 9.0% to 5.6%. It does **not**
 fix coverage when there is a real effect: the RI interval (estimate ± RI critical value × SE)
-assumes a constant additive effect, while in this model the delivery-time effect is
-concentrated in the peaks, where utilization is high. CR2 helps only a little. With two windows
-a day and day fixed effects, roughly half of the 14 days (those whose two windows got different
-arms) carry information about treatment, so no small-sample correction recovers much; more
-weeks do.
+assumes a constant additive effect; the likely reason is that in this model the delivery-time
+effect is concentrated in the peaks, where utilization is high. CR2 helps only a little. With two
+windows a day and day fixed effects, roughly half of the 14 days (those whose two windows got
+different arms) carry information about treatment, so no small-sample correction recovers much;
+more weeks should (not simulated).
 
-**What the decision rule would have said.** Each design was read with the same pre-registered
+**What the decision rule would have said.** Each design was read with the same pre-specified
 plan ([`decision.py`](src/deliveryexp/decision.py)): ship if the primary metric wins and every
 guardrail rules out harm beyond its margin (fee cut: late deliveries +2 pp, delivery time +2
 min, cancellations +0.5 pp; batching: orders −1%, late deliveries +2 pp). Share of the 500 runs
@@ -321,7 +337,7 @@ window (burn-in) so leftover backlog and quoted ETAs from the previous window ar
 
 ## Run it
 
-CPU only. One command reproduces every file in `results/` (3–5 minutes on a 12-core laptop with
+CPU only. One command reproduces every file in `results/` (5–7 minutes on a 12-core laptop with
 8 worker processes):
 
 ```bash
@@ -337,7 +353,7 @@ deterministic: two clean runs produce byte-identical JSON/CSV files (seeds are d
 
 **Provenance.** [`results/run_info.json`](results/run_info.json) records the command, seeds,
 replication counts, every simulator parameter, the library versions (Python 3.14.2, numpy 2.5.5,
-scipy 1.18.1, pandas 3.1.2, matplotlib 3.11.2) and the run time (300 s).
+scipy 1.18.1, pandas 3.1.2, matplotlib 3.11.2) and the run time (412 s; earlier identical runs took 300–304 s).
 
 | File | Contents |
 |---|---|
