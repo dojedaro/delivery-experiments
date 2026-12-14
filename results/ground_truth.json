@@ -1,0 +1,86 @@
+{
+  "fee_cut": {
+    "n_reps": 1000,
+    "control_level": {
+      "orders": 43073.547,
+      "gmv": 1000936090.3729492,
+      "eta_min": 35.93474194743972,
+      "late_pct": 20.5612484287604,
+      "cancel_pct": 3.1464409503756907,
+      "contribution_per_order": 1851.4004986386142,
+      "contribution_total": 77233581.16253825,
+      "courier_utilization_pct": 71.30699167436539
+    },
+    "effect": {
+      "orders": 0.08682429086769701,
+      "gmv": 0.07929595699823166,
+      "eta_min": 2.9793902909729115,
+      "late_pct": 6.877091768534814,
+      "cancel_pct": 0.6706181061883509,
+      "contribution_per_order": -1000.0036573629093,
+      "contribution_total": -0.5036820285788656,
+      "courier_utilization_pct": 6.067200507878637
+    },
+    "effect_mc_se": {
+      "orders": 0.00022760893919765958,
+      "gmv": 0.00023013450240016428,
+      "eta_min": 0.014136543811308053,
+      "late_pct": 0.026542498074866444,
+      "cancel_pct": 0.002597931383209723,
+      "contribution_per_order": 0.012303945248133453,
+      "contribution_total": 0.00014532254669077593,
+      "courier_utilization_pct": 0.013790418758111931
+    },
+    "estimand": {
+      "orders_lift": 0.08682429086769701,
+      "orders_lift_cuped": 0.08682429086769701,
+      "gmv_lift": 0.07929595699823166,
+      "eta_min": 2.9793902909729115,
+      "late_pp": 6.877091768534814,
+      "cancel_pp": 0.6706181061883509,
+      "contribution_per_order": -1000.0036573629093
+    }
+  },
+  "batching": {
+    "n_reps": 1000,
+    "control_level": {
+      "orders": 43056.589,
+      "gmv": 1000803559.2598186,
+      "eta_min": 35.92369767706298,
+      "late_pct": 20.52981303523771,
+      "cancel_pct": 3.1434042847378825,
+      "contribution_per_order": 1851.9337996542176,
+      "contribution_total": 77228093.08152734,
+      "courier_utilization_pct": 71.27039031301936
+    },
+    "effect": {
+      "orders": 0.015601267801812339,
+      "gmv": 0.02080227674629797,
+      "eta_min": -1.77772569348592,
+      "late_pct": -5.109783530294775,
+      "cancel_pct": -0.4949793146610694,
+      "contribution_per_order": 401.3964197415031,
+      "contribution_total": 0.24210354138980178,
+      "courier_utilization_pct": -7.146263371444827
+    },
+    "effect_mc_se": {
+      "orders": 0.0002591580107797291,
+      "gmv": 0.00027815108274393906,
+      "eta_min": 0.015859329840467635,
+      "late_pct": 0.03371078499264627,
+      "cancel_pct": 0.003304241952431767,
+      "contribution_per_order": 0.39336349730861664,
+      "contribution_total": 0.0005272092299545289,
+      "courier_utilization_pct": 0.012470206130814458
+    },
+    "estimand": {
+      "orders_lift": 0.015601267801812339,
+      "orders_lift_cuped": 0.015601267801812339,
+      "gmv_lift": 0.02080227674629797,
+      "eta_min": -1.77772569348592,
+      "late_pp": -5.109783530294775,
+      "cancel_pp": -0.4949793146610694,
+      "contribution_per_order": 401.3964197415031
+    }
+  }
+}

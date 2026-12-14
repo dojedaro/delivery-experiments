@@ -1,0 +1,108 @@
+{
+  "looks": 14,
+  "obf_bounds": [
+    7.888538556048411,
+    5.578039106633368,
+    4.554449858847292,
+    3.9442692780242057,
+    3.5278616908904565,
+    3.2204823797650346,
+    2.981587318149808,
+    2.789019553316684,
+    2.629512852016137,
+    2.494574924716882,
+    2.378483866787686,
+    2.277224929423646,
+    2.1878869424851697,
+    2.1083006113635414
+  ],
+  "msprt_tau": 0.015,
+  "scenarios": {
+    "aa": {
+      "n_reps": 2000,
+      "fixed_horizon": {
+        "rejection_rate": 0.056,
+        "rejection_rate_mc_se": 0.005141206084179081,
+        "median_stop_day": 14.0,
+        "mean_stop_day": 14.0
+      },
+      "naive_daily_peeking": {
+        "rejection_rate": 0.169,
+        "rejection_rate_mc_se": 0.008379707632131327,
+        "median_stop_day": 2.0,
+        "mean_stop_day": 3.6863905325443787
+      },
+      "obrien_fleming": {
+        "rejection_rate": 0.044,
+        "rejection_rate_mc_se": 0.0045860658521220555,
+        "median_stop_day": 11.0,
+        "mean_stop_day": 11.102272727272727
+      },
+      "msprt": {
+        "rejection_rate": 0.014,
+        "rejection_rate_mc_se": 0.002627165773224065,
+        "median_stop_day": 4.0,
+        "mean_stop_day": 4.571428571428571
+      },
+      "naive_cumulative_fpr_by_day": [
+        0.0535,
+        0.0855,
+        0.109,
+        0.1245,
+        0.132,
+        0.1405,
+        0.146,
+        0.148,
+        0.1525,
+        0.1585,
+        0.1615,
+        0.1645,
+        0.167,
+        0.169
+      ]
+    },
+    "fee_cut": {
+      "n_reps": 2000,
+      "fixed_horizon": {
+        "rejection_rate": 1.0,
+        "rejection_rate_mc_se": 0.0,
+        "median_stop_day": 14.0,
+        "mean_stop_day": 14.0
+      },
+      "naive_daily_peeking": {
+        "rejection_rate": 1.0,
+        "rejection_rate_mc_se": 0.0,
+        "median_stop_day": 1.0,
+        "mean_stop_day": 1.253
+      },
+      "obrien_fleming": {
+        "rejection_rate": 1.0,
+        "rejection_rate_mc_se": 0.0,
+        "median_stop_day": 4.0,
+        "mean_stop_day": 4.171
+      },
+      "msprt": {
+        "rejection_rate": 0.998,
+        "rejection_rate_mc_se": 0.0009989994994993746,
+        "median_stop_day": 2.0,
+        "mean_stop_day": 2.215430861723447
+      },
+      "naive_cumulative_fpr_by_day": [
+        0.7985,
+        0.96,
+        0.9915,
+        0.9975,
+        0.9995,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

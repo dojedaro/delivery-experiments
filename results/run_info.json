@@ -1,0 +1,110 @@
+{
+  "command": "python -m deliveryexp.run all ",
+  "base_seed": 2026,
+  "replications_per_design": 500,
+  "replications_ground_truth": 1000,
+  "replications_peeking": 2000,
+  "designs": {
+    "customer": {
+      "kind": "customer",
+      "window_min": 0,
+      "burn_in_min": 0
+    },
+    "zone": {
+      "kind": "zone",
+      "window_min": 0,
+      "burn_in_min": 0
+    },
+    "switchback_zone": {
+      "kind": "switchback",
+      "window_min": 60,
+      "burn_in_min": 20
+    },
+    "switchback_city": {
+      "kind": "switchback_city",
+      "window_min": 420,
+      "burn_in_min": 60
+    }
+  },
+  "n_tasks": 40,
+  "workers": 8,
+  "runtime_seconds": 182.9,
+  "python": "3.14.2",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cpu_count": 12,
+  "libraries": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2"
+  },
+  "market_config": {
+    "grid_rows": 4,
+    "grid_cols": 4,
+    "customers_per_zone": 1200,
+    "days_pre": 14,
+    "days_exp": 14,
+    "open_hour": 10,
+    "close_hour": 24,
+    "slot_minutes": 10,
+    "sessions_per_customer_day": 0.6,
+    "customer_shape": 0.8,
+    "customer_drift_shape": 8.0,
+    "zone_size_sd": 0.35,
+    "zone_day_sd": 0.1,
+    "weekend_demand": 1.2,
+    "rain_prob": 0.2,
+    "rain_demand": 1.25,
+    "rain_slowdown": 1.15,
+    "base_conversion": 0.25,
+    "base_fee": 3000.0,
+    "beta_fee_per_1000": 0.15,
+    "beta_eta_per_10min": 0.12,
+    "courier_minutes_per_order": 24.0,
+    "peak_headroom": 1.3,
+    "headroom_sd": 0.08,
+    "supply_flatness": 0.75,
+    "weekend_supply": 1.1,
+    "floater_share": 0.2,
+    "prep_minutes": 12.0,
+    "travel_minutes": 13.0,
+    "zone_time_sd": 2.0,
+    "queue_wait_scale": 6.0,
+    "queue_wait_power": 4.0,
+    "late_threshold_minutes": 45.0,
+    "delivery_time_sd": 8.0,
+    "customer_eta_sd": 3.0,
+    "cancel_base": 0.01,
+    "cancel_extra": 0.1,
+    "cancel_mid_minutes": 45.0,
+    "cancel_scale_minutes": 5.0,
+    "basket_krw": 24000.0,
+    "basket_customer_sd": 0.35,
+    "commission": 0.098,
+    "courier_cost_krw": 3500.0,
+    "city_seed": 20261214
+  },
+  "city": {
+    "zones": 16,
+    "customers": 19200,
+    "peak_couriers_total": 251.16605584356859,
+    "zone_size_multiplier": [
+      0.727,
+      1.02,
+      1.385,
+      1.348,
+      0.739,
+      1.27,
+      0.603,
+      0.903,
+      0.801,
+      0.825,
+      1.008,
+      0.968,
+      0.579,
+      0.789,
+      1.359,
+      0.788
+    ]
+  }
+}
