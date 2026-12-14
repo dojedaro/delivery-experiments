@@ -24,7 +24,7 @@ def test_customer_ab_readout_has_every_metric_and_valid_srm():
     assert len(rows) == 3
     for r in rows:
         assert {"orders_lift", "orders_lift_cuped", "eta_min", "late_pp", "cancel_pp"} <= set(r)
-        assert r["srm_p"] == pytest.approx(1.0)
+        assert r.srm_p == pytest.approx(1.0)
         assert r["orders_lift"].estimate > 0  # a 1,000 KRW fee cut lifts treated orders
         assert r["orders_lift_cuped"].se < r["orders_lift"].se  # pre-period orders predict orders
 

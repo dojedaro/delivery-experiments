@@ -8,14 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# 4 x 4 grid of zones, named after Seoul districts. The names are labels only: the grid is a
-# stylized layout (north at row 0), not real geography, and zone sizes are random.
-ZONE_NAMES: tuple[str, ...] = (
-    "Eunpyeong", "Jongno", "Seongbuk", "Nowon",
-    "Mapo", "Jung", "Seongdong", "Gwangjin",
-    "Yeongdeungpo", "Yongsan", "Gangnam", "Songpa",
-    "Guro", "Gwanak", "Seocho", "Gangdong",
-)  # fmt: skip
+import numpy as np
 
 
 @dataclass(frozen=True)
@@ -49,7 +42,8 @@ class MarketConfig:
     rain_slowdown: float = 1.15  # travel and courier time multiplier when raining
 
     # Ordering decision: P(order | session) = logistic(a - b_fee*dfee - b_eta*deta)
-    base_conversion: float = 0.25  # at the base fee and a 30-minute quoted ETA
+    base_conversion: float = 0.25  # at the base fee and the reference quoted ETA
+    reference_eta_minutes: float = 30.0  # quoted ETA at which conversion equals base_conversion
     base_fee: float = 3000.0
     beta_fee_per_1000: float = 0.15  # logit points per 1,000 KRW of delivery fee
     beta_eta_per_10min: float = 0.12  # logit points per 10 minutes of quoted ETA
@@ -88,14 +82,17 @@ class MarketConfig:
 
     @property
     def n_zones(self) -> int:
+        """Number of zones in the grid."""
         return self.grid_rows * self.grid_cols
 
     @property
     def slots_per_day(self) -> int:
+        """Number of time slots between opening and closing."""
         return (self.close_hour - self.open_hour) * 60 // self.slot_minutes
 
     @property
     def n_days(self) -> int:
+        """Pre-period plus experiment days."""
         return self.days_pre + self.days_exp
 
 
@@ -106,7 +103,8 @@ class Treatment:
     ``fee_delta`` changes the delivery fee (KRW). ``batching`` turns on a dispatch rule that pairs
     orders: a share of orders, growing with courier utilization up to ``batch_max_share``, ride with
     another order, using ``batch_workload`` of a courier trip each and adding
-    ``batch_extra_minutes`` to their own delivery.
+    ``batch_extra_minutes`` to their own delivery. ``active_hours`` = (start, end) limits the change
+    to those clock hours (e.g. an off-peak fee cut); ``None`` means all day.
     """
 
     name: str
@@ -115,9 +113,21 @@ class Treatment:
     batch_max_share: float = 0.5
     batch_workload: float = 0.65
     batch_extra_minutes: float = 5.0
+    active_hours: tuple[float, float] | None = None
+
+    def active_slots(self, cfg: MarketConfig) -> np.ndarray:
+        """Bool (slots_per_day,): slots of the day in which the change is switched on."""
+        start = cfg.open_hour + np.arange(cfg.slots_per_day) * cfg.slot_minutes / 60
+        if self.active_hours is None:
+            return np.ones(start.size, dtype=bool)
+        lo, hi = self.active_hours
+        return (start >= lo) & (start < hi)
 
 
 FEE_CUT = Treatment("fee_cut", fee_delta=-1000.0)
+# The remedy the v1 readout suggested but did not test: the same cut only in the afternoon lull
+# (14:00-17:00, between the lunch and dinner peaks), when couriers are least busy.
+FEE_CUT_OFFPEAK = Treatment("fee_cut_offpeak", fee_delta=-1000.0, active_hours=(14.0, 17.0))
 BATCHING = Treatment("batching", batching=True)
 NULL = Treatment("null")  # A/A: assignment happens, nothing changes
-TREATMENTS: dict[str, Treatment] = {t.name: t for t in (FEE_CUT, BATCHING, NULL)}
+TREATMENTS: dict[str, Treatment] = {t.name: t for t in (FEE_CUT, FEE_CUT_OFFPEAK, BATCHING, NULL)}

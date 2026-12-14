@@ -12,6 +12,8 @@ from dataclasses import asdict, dataclass
 import numpy as np
 from scipy import stats
 
+ALPHA = 0.05  # two-sided significance level used for every CI, test and MDE in this project
+
 
 @dataclass(frozen=True)
 class Estimate:
@@ -25,13 +27,15 @@ class Estimate:
     df: float = float("inf")
 
     def covers(self, truth: float) -> bool:
+        """True if the confidence interval contains ``truth`` (endpoints included)."""
         return self.ci_low <= truth <= self.ci_high
 
     def to_dict(self) -> dict[str, float]:
+        """Plain-dict form for CSV/JSON output."""
         return asdict(self)
 
 
-def make_estimate(estimate: float, se: float, df: float = float("inf"), alpha: float = 0.05) -> Estimate:
+def make_estimate(estimate: float, se: float, df: float = float("inf"), alpha: float = ALPHA) -> Estimate:
     """Wald interval and p-value; uses Student t when ``df`` is finite (few clusters)."""
     if np.isfinite(df):
         crit, sf = stats.t.ppf(1 - alpha / 2, df), (lambda q: stats.t.sf(q, df))
@@ -45,7 +49,7 @@ def make_estimate(estimate: float, se: float, df: float = float("inf"), alpha: f
 
 
 def diff_in_means(
-    y_t: np.ndarray, y_c: np.ndarray, df: float = float("inf"), alpha: float = 0.05
+    y_t: np.ndarray, y_c: np.ndarray, df: float = float("inf"), alpha: float = ALPHA
 ) -> Estimate:
     """Difference in means with the unpooled (Welch / Neyman) standard error."""
     y_t, y_c = np.asarray(y_t, float), np.asarray(y_c, float)
@@ -54,7 +58,7 @@ def diff_in_means(
 
 
 def relative_lift(
-    y_t: np.ndarray, y_c: np.ndarray, df: float = float("inf"), alpha: float = 0.05
+    y_t: np.ndarray, y_c: np.ndarray, df: float = float("inf"), alpha: float = ALPHA
 ) -> Estimate:
     """Relative lift mean(y_t) / mean(y_c) - 1 with a delta-method standard error.
 
@@ -90,7 +94,7 @@ def ratio_metric_diff(
     num_c: np.ndarray,
     den_c: np.ndarray,
     df: float = float("inf"),
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
 ) -> Estimate:
     """Difference of two independent ratio metrics, delta-method SE."""
     rt, vt = ratio_metric(num_t, den_t)
@@ -111,9 +115,7 @@ def cuped(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return y - theta * (x - x.mean())
 
 
-def ols_cluster(
-    y: np.ndarray, X: np.ndarray, clusters: np.ndarray, alpha: float = 0.05
-) -> tuple[np.ndarray, np.ndarray]:
+def ols_cluster(y: np.ndarray, X: np.ndarray, clusters: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """OLS coefficients with CR1 cluster-robust standard errors (same as statsmodels' 'cluster')."""
     y, X = np.asarray(y, float), np.asarray(X, float)
     n, k = X.shape
@@ -139,7 +141,7 @@ class FixedEffectsProjector:
     the projection is computed once and each replication costs two matrix-vector products.
     """
 
-    def __init__(self, fe: np.ndarray, weights: np.ndarray | None = None):
+    def __init__(self, fe: np.ndarray, weights: np.ndarray | None = None) -> None:
         n = fe.shape[0]
         self.sqrt_w = np.sqrt(weights) if weights is not None else np.ones(n)
         q, r = np.linalg.qr(fe * self.sqrt_w[:, None])
@@ -186,19 +188,19 @@ def srm_test(observed: np.ndarray, expected_share: np.ndarray | None = None) -> 
     return float(res.statistic), float(res.pvalue)
 
 
-def mde(se: float, alpha: float = 0.05, power: float = 0.8, df: float = float("inf")) -> float:
+def mde(se: float, alpha: float = ALPHA, power: float = 0.8, df: float = float("inf")) -> float:
     """Minimum detectable effect (two-sided test) for an estimator with standard error ``se``."""
     dist = stats.norm if not np.isfinite(df) else stats.t(df)
     return float((dist.ppf(1 - alpha / 2) + dist.ppf(power)) * se)
 
 
-def sample_size_per_arm(sd: float, effect: float, alpha: float = 0.05, power: float = 0.8) -> float:
+def sample_size_per_arm(sd: float, effect: float, alpha: float = ALPHA, power: float = 0.8) -> float:
     """Units per arm for a two-sample test of means with common sd to detect ``effect``."""
     z = stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
     return float(2 * (z * sd / effect) ** 2)
 
 
-def power_at(effect: float, se: float, alpha: float = 0.05) -> float:
+def power_at(effect: float, se: float, alpha: float = ALPHA) -> float:
     """Power of a two-sided z-test with standard error ``se`` when the true effect is ``effect``."""
     crit = stats.norm.ppf(1 - alpha / 2)
     return float(stats.norm.sf(crit - effect / se) + stats.norm.cdf(-crit - effect / se))
