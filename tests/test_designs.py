@@ -60,6 +60,13 @@ def test_balanced_assignment_is_uniform_over_its_support():
     assert np.all(np.abs(counts - 2000) < 5 * np.sqrt(2000))
 
 
+def test_day_level_assignment_treats_exactly_half_the_days_city_wide():
+    a = designs.switchback_assignment(np.random.default_rng(2), 300, 4, 14, 1, city_wide=True, balanced=True)
+    assert a.shape == (300, 4, 14)
+    assert (a.sum(-1) == 7).all()  # exactly 7 of 14 days treated
+    assert (a == a[:, :1]).all()  # every zone shares the assignment
+
+
 def test_balanced_needs_city_wide_and_an_even_number_of_windows():
     with pytest.raises(ValueError):
         designs.switchback_assignment(np.random.default_rng(0), 1, 2, 4, 2, city_wide=False, balanced=True)

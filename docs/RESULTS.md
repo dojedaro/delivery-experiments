@@ -60,6 +60,8 @@ delivery-time MDE down to 6.4 minutes, still too large for a 3-minute effect ove
 | Zone randomization, 8 of 16 zones | 4.6 pp | 4.01 min | 11.8 min | 94.6% | +1.0 pp |
 | Zone matched pairs + regression adjustment | 2.4 pp | 2.08 min | 6.4 min | 91.6% | +1.1 pp |
 
+The matched-pair SEs run slightly below the spread across runs (8 pairs is few clusters); the rest of its under-coverage is the design's own bias.
+
 ### Switchback window length: bias against variance
 
 ![Switchback bias and SD by window length](../results/switchback_windows.png)

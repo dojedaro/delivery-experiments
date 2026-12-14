@@ -161,8 +161,8 @@ Two cautions on reading the balanced switchback's calls. Its fee-cut 0% SHIP is 
 a two-week balanced switchback cannot clear the 2-pp late guardrail even for a nearly harmless
 change (the off-peak cut below passes it in only 11.2% of runs). The evidence is
 that its late-delivery CI lies above zero in 84.2% of runs. And its CR1 intervals
-are conservative under the null (A/A rates in [docs/RESULTS.md](docs/RESULTS.md)); read with
-randomization-inference intervals instead, batching says SHIP in 35.2% with randomization inference vs. 21.4% with CR1.
+are conservative under the null (A/A rates in [docs/RESULTS.md](docs/RESULTS.md)), so batching's
+SHIP rate is 35.2% with randomization inference vs. 21.4% with CR1.
 
 ### Off-peak fee cut
 
@@ -192,7 +192,7 @@ In [`docs/RESULTS.md`](docs/RESULTS.md), each from the same `results/` files:
 
 - **Inference:** CR1 vs. CR2 vs. randomization inference for both city-wide switchbacks, and a
   coverage diagnostic. Randomization inference fixes the Bernoulli design's A/A false-positive rate
-  on orders (9.0% → 5.6%); the balanced design is calibrated under the null with any method;
+  on orders (9.0% → 5.6%); the balanced design is calibrated or conservative under the null with every method;
   no method fixes delivery-time coverage on real effects (79–88% instead of 95%).
 - **Decision-margin sensitivity:** the customer A/B's SHIP rate on the fee cut moves from 9.6% to 82.6% as the late-delivery margin goes from 0.5 to 3 points; the balanced switchback's calls do
   not move.
