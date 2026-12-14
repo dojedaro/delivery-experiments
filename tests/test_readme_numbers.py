@@ -14,7 +14,10 @@ from deliveryexp.tables import build
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+# the README, plus docs/RESULTS.md for the tables moved out of the first page
+README = (ROOT / "README.md").read_text(encoding="utf-8") + (ROOT / "docs" / "RESULTS.md").read_text(
+    encoding="utf-8"
+)
 HEADLINE = json.loads((RESULTS / "headline.json").read_text(encoding="utf-8"))
 
 

@@ -1,5 +1,5 @@
 {
-  "command": "python -m deliveryexp.run all ",
+  "command": "python -m deliveryexp.run all --workers 3",
   "base_seed": 2026,
   "replications_per_design": 500,
   "replications_ground_truth": 1000,
@@ -17,6 +17,11 @@
       "window_min": 0,
       "burn_in_min": 0
     },
+    "zone_paired": {
+      "kind": "zone_paired",
+      "window_min": 0,
+      "burn_in_min": 0
+    },
     "switchback_zone": {
       "kind": "switchback",
       "window_min": 60,
@@ -26,11 +31,16 @@
       "kind": "switchback_city",
       "window_min": 420,
       "burn_in_min": 60
+    },
+    "switchback_city_balanced": {
+      "kind": "switchback_city_balanced",
+      "window_min": 420,
+      "burn_in_min": 60
     }
   },
-  "n_tasks": 52,
-  "workers": 8,
-  "runtime_seconds": 411.5,
+  "n_tasks": 64,
+  "workers": 3,
+  "runtime_seconds": 419.8,
   "python": "3.14.2",
   "platform": "Windows-11-10.0.26200-SP0",
   "cpu_count": 12,
@@ -59,6 +69,7 @@
     "rain_demand": 1.25,
     "rain_slowdown": 1.15,
     "base_conversion": 0.25,
+    "reference_eta_minutes": 30.0,
     "base_fee": 3000.0,
     "beta_fee_per_1000": 0.15,
     "beta_eta_per_10min": 0.12,

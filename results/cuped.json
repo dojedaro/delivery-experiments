@@ -106,5 +106,23 @@
     "bias_raw": 0.002263494356879021,
     "ci_coverage_cuped": 0.95,
     "bias_cuped": 0.0013526990980613314
+  },
+  "fee_cut_offpeak/customer": {
+    "n_reps": 500,
+    "variance_reduction": 0.5364565671188735,
+    "variance_reduction_ci95": [
+      0.47384783912845885,
+      0.5873084122381858
+    ],
+    "mean_se_raw": 0.020513862984271266,
+    "mean_se_cuped": 0.014961153012977622,
+    "se_reduction": 0.2706808549687161,
+    "equivalent_sample_size_saving": 0.5364565671188735,
+    "mde_80_raw": 0.05747133530312916,
+    "mde_80_cuped": 0.04191494512708441,
+    "ci_coverage_raw": 0.934,
+    "bias_raw": 0.001330602262905099,
+    "ci_coverage_cuped": 0.956,
+    "bias_cuped": 0.0010423793667144483
   }
 }

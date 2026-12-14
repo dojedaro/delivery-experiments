@@ -101,3 +101,23 @@ numbers.
 | `memo_fee_cut.md`, `memo_replication0.json` | the stakeholder memo and the single runs it quotes |
 | `headline.json` | every number and table the README quotes, as generated strings (a test checks the README against it) |
 | `run_info.json` | provenance (see above) |
+
+## Code layout
+
+```
+src/deliveryexp/
+  config.py       market and treatment parameters
+  simulator.py    the marketplace (vectorized over replications)
+  designs.py      assignment layouts, incl. balanced switchback and matched pairs
+  stats.py        estimators: delta method, CUPED, cluster-robust / FWL, SRM, power
+  sequential.py   O'Brien-Fleming and mSPRT
+  analysis.py     per-design readouts, CR2, randomization inference
+  decision.py     primary metric + guardrails -> ship / don't ship
+  experiments.py  the studies, as independent seeded tasks
+  report.py       charts and memo
+  tables.py       README numbers and tables (results/headline.json)
+  run.py          entry point
+tests/            known-answer estimators, bootstrap and statsmodels cross-checks, RI exactness,
+                  balanced-assignment checks, sequential alpha control, simulator invariants,
+                  and a check that this README matches results/headline.json
+```
