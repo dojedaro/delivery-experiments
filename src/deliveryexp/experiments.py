@@ -32,12 +32,14 @@ from .decision import (
     Plan,
     decide,
     decide_truth,
+    guardrail_passes,
+    primary_status,
     with_guardrail,
     with_margin,
 )
 from .sequential import first_crossing, msprt_reject, obrien_fleming_bounds
 from .simulator import City, build_city, draw_customers, simulate
-from .stats import ALPHA, mde
+from .stats import ALPHA, Estimate, mde
 
 METRICS = (
     "orders_lift",
@@ -357,11 +359,19 @@ DESIGN_LABELS = {
     "switchback_zone": "Zone x time switchback (60-min windows, 20-min burn-in)",
     "switchback_city": "City-wide switchback, Bernoulli windows (7-hour windows, 60-min burn-in)",
     "switchback_city_balanced": "City-wide switchback, balanced within day (7-hour windows, 60-min burn-in)",
+    "switchback_city_day": "City-wide day-level switchback (7 of 14 days treated, whole day)",
 }
 SWITCHBACK_KINDS = ("switchback", "switchback_city", "switchback_city_balanced")
 CITY_KINDS = ("switchback_city", "switchback_city_balanced")
 # the off-peak fee cut is read with the two designs a team would actually run
-OFFPEAK_DESIGNS = ("customer", "switchback_city_balanced")
+OFFPEAK_DESIGNS: dict[str, tuple[str, int, int]] = {
+    "customer": DESIGNS["customer"],
+    "switchback_city_balanced": DESIGNS["switchback_city_balanced"],
+    # the 14:00-17:00 cut sits inside the first 7-hour window, so a 7-hour switchback leaves it off
+    # on the days whose second window is treated; a day-level switchback (7 of 14 days, whole day)
+    # is the design that matches the change
+    "switchback_city_day": ("switchback_city_balanced", 840, 0),
+}
 # diagnostic for the window-length study: the same city-wide layouts with no day-level demand shocks
 NO_DAY_SHOCKS = (("rain_prob", 0.0), ("weekend_demand", 1.0), ("weekend_supply", 1.0), ("zone_day_sd", 0.0))
 DIAGNOSTIC_WINDOWS = (120, 210, 420)
@@ -397,8 +407,7 @@ def build_tasks() -> list[Task]:
             sb = kind in SWITCHBACK_KINDS
             ri = kind in CITY_KINDS
             tasks.append(Task("design", t, kind, w, b, name, cr2=sb, ri=ri))
-    for name in OFFPEAK_DESIGNS:
-        kind, w, b = DESIGNS[name]
+    for name, (kind, w, b) in OFFPEAK_DESIGNS.items():
         tasks.append(Task("design", "fee_cut_offpeak", kind, w, b, name))
     main = set(DESIGNS.values())
     for kind in ("switchback", "switchback_city"):
@@ -421,7 +430,7 @@ def build_tasks() -> list[Task]:
 
 def switchback_layouts() -> tuple[tuple[int, int], ...]:
     """Every (window, burn-in) the switchback tasks use, for the slot-aligned ground truth."""
-    lay = {(w, b) for k, w, b in DESIGNS.values() if k in SWITCHBACK_KINDS}
+    lay = {(w, b) for k, w, b in (*DESIGNS.values(), *OFFPEAK_DESIGNS.values()) if k in SWITCHBACK_KINDS}
     lay |= {(w, b) for w in WINDOWS for b in BURN_INS if b < w}
     return tuple(sorted(lay))
 
@@ -460,10 +469,29 @@ def run_task(
     raise ValueError(task.study)
 
 
-def decision_shares(rows: DesignRows, plan: Plan) -> dict[str, float]:
-    """Share of replications ending in each call (SHIP / DON'T SHIP / NO DECISION / INVALID)."""
-    calls = [decide(r.estimates, plan, r.srm_p)[0] for r in rows]
+def decision_shares(rows: DesignRows, plan: Plan, inference: str = "") -> dict[str, float]:
+    """Share of replications ending in each call (SHIP / DON'T SHIP / NO DECISION / INVALID).
+
+    ``inference="_ri"`` reads every metric that has a randomization-inference variant with it.
+    """
+
+    def ests(r: Readout) -> dict[str, Estimate]:
+        return {k: r.estimates.get(f"{k}{inference}", v) if inference else v for k, v in r.estimates.items()}
+
+    calls = [decide(ests(r), plan, r.srm_p)[0] for r in rows]
     return {c: calls.count(c) / len(calls) for c in sorted(set(calls))}
+
+
+def guardrail_shares(rows: DesignRows, plan: Plan) -> dict[str, float]:
+    """Share of replications in which the primary metric wins and in which each guardrail passes."""
+    out = {
+        f"primary_{plan.primary.metric}_wins": float(
+            np.mean([primary_status(r[plan.primary.metric], plan.primary) == "win" for r in rows])
+        )
+    }
+    for g in plan.guardrails:
+        out[f"guardrail_{g.metric}_passes"] = float(np.mean([guardrail_passes(r[g.metric], g) for r in rows]))
+    return out
 
 
 # --------------------------------------------------------------------------------------------
@@ -488,6 +516,8 @@ def study_bias(results: dict) -> tuple[dict, pd.DataFrame]:
         "decisions": {},
         "decisions_with_contribution_guardrail": {"guardrail": vars(CONTRIBUTION_GUARDRAIL)},
         "late_margin_sensitivity": {"margins_pp": list(LATE_MARGINS)},
+        "decisions_randomization_inference": {},
+        "guardrail_pass": {},
     }
     for name, (kind, w, b) in DESIGNS.items():
         summary["designs_spec"][name] = {
@@ -513,6 +543,10 @@ def study_bias(results: dict) -> tuple[dict, pd.DataFrame]:
         plan = PLANS[task.treatment]
         dec = summary["decisions"].setdefault(task.treatment, {"truth": decide_truth(truth, plan)})
         dec[task.name] = decision_shares(rows, plan)
+        summary["guardrail_pass"].setdefault(task.treatment, {})[task.name] = guardrail_shares(rows, plan)
+        if "orders_lift_ri" in rows[0]:
+            dri = summary["decisions_randomization_inference"].setdefault(task.treatment, {})
+            dri[task.name] = decision_shares(rows, plan, "_ri")
         plan_c = with_guardrail(plan, CONTRIBUTION_GUARDRAIL)
         dec_c = summary["decisions_with_contribution_guardrail"].setdefault(
             task.treatment, {"truth": decide_truth(truth, plan_c)}
@@ -662,6 +696,11 @@ def study_cuped(results: dict, bias_summary: dict) -> dict:
             "equivalent_sample_size_saving": float(1 - var_ratio),
             "mde_80_raw": mde(float(se_raw.mean()), df=df_raw),
             "mde_80_cuped": mde(float(se_adj.mean()), df=df),
+            # the same, from the spread of the estimates across runs (the basis of variance_reduction)
+            "sd_raw": float(raw.std(ddof=1)),
+            "sd_cuped": float(adj.std(ddof=1)),
+            "mde_80_raw_sd": mde(float(raw.std(ddof=1)), df=df_raw),
+            "mde_80_cuped_sd": mde(float(adj.std(ddof=1)), df=df),
         }
         if task.treatment == "null":
             src = bias_summary["aa"][task.name]

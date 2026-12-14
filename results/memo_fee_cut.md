@@ -14,7 +14,9 @@ The balanced city-wide switchback alternates the whole city between the two arms
 
 ## The off-peak alternative (simulated)
 
-The same 1,000 KRW cut limited to 14:00-17:00, when couriers are least busy, has a true effect of +0.8% orders, +0.16 min delivery time, +0.37 pp late deliveries and -4.1% total contribution over the whole day: the plan's call on the true effects is SHIP. A two-week balanced city-wide switchback says SHIP in 0.2% of runs and DON'T SHIP in 91.2%: the effect is small (its orders-lift SD across runs is 1.1 pp) and its guardrail CIs are too wide to rule out harm. It is the safer change, but two weeks cannot show it.
+The same 1,000 KRW cut limited to 14:00-17:00, when couriers are least busy, has a true effect over the whole day of +0.8% orders, +0.16 min delivery time, +0.37 pp late deliveries and -4.1% total contribution: the plan's call on the true effects is SHIP.
+
+The 7-hour switchback is a poor design for it. The cut sits entirely inside the first window (10:00-17:00), so on the 7 days whose second window is treated nothing changes and half the test carries no contrast (true effect on its measured minutes: +0.97% orders). It says SHIP in 0.2% of runs and DON'T SHIP in 91.2%, mostly because its guardrail CIs are too wide. A day-level switchback (the whole city treated on 7 of the 14 days) matches the change; it says SHIP in 0.0% and DON'T SHIP in 98.4% (orders-lift SD across runs 5.2 pp).
 
 ## What each test reported (one run each, the first replication; not selected)
 
@@ -65,4 +67,5 @@ Sample-ratio check: p = 1.00 (pass). Decision under the plan: **DON'T SHIP** (pr
 ## Caveats
 
 - The balanced city-wide switchback is close to unbiased here but noisy: its orders-lift SD across runs is 1.2 pp and its cluster-robust 95% CIs covered the truth in 94.2% of runs for orders and 88.4% for delivery time (14 day-clusters is few). A longer test would firm this up.
+- The switchback's contribution-lift CIs are too wide (the SE treats the control mean as fixed while both move with day-level demand); its contribution estimates are more precise than the CIs suggest (SD across runs 0.6 pp, mean SE 1.5 pp).
 - The A/B test is not wrong about what it measures: the lower fee does make a customer more likely to order *when nobody else's fee changed*. It is wrong about what happens when everyone gets the lower fee.

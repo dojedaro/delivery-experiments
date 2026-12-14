@@ -177,6 +177,16 @@
         "late_pp": 7.257856145162154,
         "cancel_pp": 0.7080075135171612,
         "contribution_per_order": -1000.0054974181695
+      },
+      "840_0": {
+        "orders_lift": 0.08682429086769701,
+        "orders_lift_cuped": 0.08682429086769701,
+        "gmv_lift": 0.07929595699823168,
+        "contribution_lift": -0.5036820285788655,
+        "eta_min": 2.979390290972911,
+        "late_pp": 6.877091768534814,
+        "cancel_pp": 0.6706181061883508,
+        "contribution_per_order": -1000.0036573629093
       }
     },
     "by_window_of_day": {
@@ -423,6 +433,16 @@
         "late_pp": -5.551071620770612,
         "cancel_pp": -0.5380473001649412,
         "contribution_per_order": 406.79647518881814
+      },
+      "840_0": {
+        "orders_lift": 0.015601267801812339,
+        "orders_lift_cuped": 0.015601267801812339,
+        "gmv_lift": 0.02080227674629797,
+        "contribution_lift": 0.24210354138980178,
+        "eta_min": -1.7777256934859202,
+        "late_pp": -5.109783530294775,
+        "cancel_pp": -0.4949793146610694,
+        "contribution_per_order": 401.3964197415032
       }
     },
     "by_window_of_day": {
@@ -669,6 +689,16 @@
         "late_pp": 0.3444184506675961,
         "cancel_pp": 0.03351990694533151,
         "contribution_per_order": -102.81257202916417
+      },
+      "840_0": {
+        "orders_lift": 0.008028994724884905,
+        "orders_lift_cuped": 0.008028994724884905,
+        "gmv_lift": 0.007659952386966927,
+        "contribution_lift": -0.04076634730946451,
+        "eta_min": 0.15527875565852906,
+        "late_pp": 0.36914137704082756,
+        "cancel_pp": 0.03591408267731708,
+        "contribution_per_order": -88.99016247365142
       }
     },
     "by_window_of_day": {

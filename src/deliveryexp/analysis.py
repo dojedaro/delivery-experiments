@@ -122,42 +122,54 @@ def analyze_zone(out: SimOutput, design: Design, rng: np.random.Generator) -> li
     return rows
 
 
-def analyze_zone_paired(out: SimOutput, design: Design, rng: np.random.Generator) -> list[Readout]:
-    """Matched-pair zone design with regression adjustment.
+def paired_readout(
+    fields: dict[str, np.ndarray], pre_orders: np.ndarray, pair: np.ndarray, treated: np.ndarray
+) -> Readout:
+    """Matched-pair zone readout with regression adjustment; arrays are (n_zones,).
 
     For each outcome total y (orders, late, ...), regress the zone's test-period total on treatment,
-    pair fixed effects and the zone's pre-period orders (the regression adjustment), with CR1 SEs
-    clustered by pair and t with (pairs - 2) degrees of freedom: one is used by the covariate.
-    Lifts and ratio metrics are formed from the coefficients as in the switchback readout.
+    pair fixed effects and the zone's pre-period orders, with cluster-robust SEs by pair and t with
+    (pairs - 2) degrees of freedom. The small-sample factor is G / (G - 2): two parameters
+    (treatment, covariate) are not nested in the pair clusters. The usual CR1 factor's
+    (N - 1) / (N - K) would also count the pair effects, which are absorbed within clusters, and
+    inflate the SE by about 1.5x. Lifts and ratio metrics follow the switchback readout.
     """
+    n_zones = pair.size
+    n_pairs = int(pair.max()) + 1
+    fe = np.zeros((n_zones, n_pairs + 1))
+    fe[np.arange(n_zones), pair] = 1.0
+    fe[:, n_pairs] = pre_orders / pre_orders.mean()
+    proj = FixedEffectsProjector(fe)
+    cmat = cluster_matrix(pair)
+    d = treated.astype(float)[:, None]
+    fit = fwl_effects(proj, cmat, {k: np.asarray(v, float)[:, None] for k, v in fields.items()}, d)
+    corr = n_pairs / (n_pairs - 2)
+    df = float(n_pairs - 2)
+    row = Readout()
+    for name, (est, se) in switchback_readout(fit.beta, fit.score, fit.mean_c, corr).items():
+        row[name] = make_estimate(est[0], se[0], df)
+    row.srm_p = srm_test(np.array([d.sum(), n_zones - d.sum()]))[1]
+    return row
+
+
+def analyze_zone_paired(out: SimOutput, design: Design, rng: np.random.Generator) -> list[Readout]:
+    """Matched-pair zone design with regression adjustment (see :func:`paired_readout`)."""
     assert design.pair_of_zone is not None
     out = realize(out, rng)
     tot = {k: getattr(out, k)[..., EXP].sum(2) for k in FIELDS}  # (R, Z)
     pre = out.orders[..., PRE].sum(2)
-    n_reps, n_zones = pre.shape
-    n_pairs = n_zones // 2
-    rows = []
-    for r in range(n_reps):
-        pair = design.pair_of_zone[r]
-        fe = np.zeros((n_zones, n_pairs + 1))
-        fe[np.arange(n_zones), pair] = 1.0
-        fe[:, n_pairs] = pre[r] / pre[r].mean()
-        proj = FixedEffectsProjector(fe)
-        cmat = cluster_matrix(pair)
-        d = design.assign[r, :, 0, 0].astype(float)[:, None]
-        fit = fwl_effects(proj, cmat, {k: v[r].astype(float)[:, None] for k, v in tot.items()}, d)
-        corr = n_pairs / (n_pairs - 1) * (proj.n - 1) / (proj.n - proj.k)
-        df = float(n_pairs - 2)
-        row = Readout()
-        for name, (est, se) in switchback_readout(fit.beta, fit.score, fit.mean_c, corr).items():
-            row[name] = make_estimate(est[0], se[0], df)
-        row.srm_p = srm_test(np.array([d.sum(), n_zones - d.sum()]))[1]
-        rows.append(row)
-    return rows
+    return [
+        paired_readout(
+            {k: v[r] for k, v in tot.items()}, pre[r], design.pair_of_zone[r], design.assign[r, :, 0, 0]
+        )
+        for r in range(pre.shape[0])
+    ]
 
 
 def switchback_projector(cfg: MarketConfig, design: Design) -> tuple[FixedEffectsProjector, np.ndarray]:
     """Fixed effects (zone x window-of-day, day) and clusters for a switchback layout.
+
+    Day effects are dropped for a day-level switchback (one window a day).
 
     Clusters are zone-days for a zone x time switchback and days for a city-wide one (where every
     zone shares the assignment, so zones within a window are not independent).
@@ -167,9 +179,12 @@ def switchback_projector(cfg: MarketConfig, design: Design) -> tuple[FixedEffect
     zone = np.repeat(np.arange(cfg.n_zones), n_periods)
     period = np.tile(np.arange(n_periods), cfg.n_zones)
     day, wod = period // w, period % w
-    fe = np.zeros((zone.size, cfg.n_zones * w + cfg.days_exp))
+    # a day-level switchback (one window a day) cannot have day effects: they would absorb the arm
+    n_day_fe = cfg.days_exp if w > 1 else 0
+    fe = np.zeros((zone.size, cfg.n_zones * w + n_day_fe))
     fe[np.arange(zone.size), zone * w + wod] = 1.0
-    fe[np.arange(zone.size), cfg.n_zones * w + day] = 1.0
+    if n_day_fe:
+        fe[np.arange(zone.size), cfg.n_zones * w + day] = 1.0
     clusters = day if design.city_wide else zone * cfg.days_exp + day
     return FixedEffectsProjector(fe), clusters
 
@@ -213,12 +228,13 @@ def fwl_effects(
     sdd = (dt * dt).sum(0)
     ctrl = d == 0
     fit = FWLFit({}, {}, {}, dt, sdd, {})
+    n_ctrl = ctrl.sum(0)
     for k, y in ys.items():
         yt = projector.residualize(y)
         b = (dt * yt).sum(0) / sdd
         u = yt - b * dt
         fit.beta[k], fit.score[k], fit.resid[k] = b, cmat @ (dt * u) / sdd, u
-        fit.mean_c[k] = (y * ctrl).sum(0) / ctrl.sum(0)
+        fit.mean_c[k] = (y * ctrl).sum(0) / n_ctrl
     return fit
 
 
@@ -228,7 +244,13 @@ def switchback_readout(
     """Metric estimates and SEs (vectorized over columns) from FWL coefficients and scores.
 
     Lifts: b / m_c. Ratio metrics: (m_n + b_n) / (m_d + b_d) - m_n / m_d, with a delta-method SE
-    from the joint cluster-robust covariance of the two coefficients.
+    from the joint cluster-robust covariance of the treatment coefficients; the control means are
+    treated as fixed. Known limitation: when a large relative effect moves with the day's level
+    (the fee cut's -50% contribution change), coefficient and control mean co-move with day-level
+    shocks and the lift's SE is too wide; for the balanced city-wide switchback the
+    contribution-lift SE is about 2.4x the spread of its estimates across runs. Adding the raw
+    control mean's cluster-level influence to the delta method makes it wider still, because the
+    raw mean also moves with which windows of the day are in control.
     """
     out = {}
     for name, (num, den, k) in SWITCHBACK_METRICS.items():
@@ -283,6 +305,8 @@ def informative_clusters(design: Design, n_days: int) -> np.ndarray:
     """
     a = design.assign[:, :, 0, :]
     n_reps, n_zones, n_periods = a.shape
+    if n_periods == n_days:  # day-level switchback: no day effects, every day informative
+        return np.full(n_reps, n_days)
     by_day = a.reshape(n_reps, n_zones, n_days, n_periods // n_days)
     mixed = by_day.any(-1) & ~by_day.all(-1)  # (R, Z, D)
     return mixed[:, 0].sum(1) if design.city_wide else mixed.sum((1, 2))

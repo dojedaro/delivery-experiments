@@ -16,8 +16,16 @@ from matplotlib.lines import Line2D  # noqa: E402
 from .decision import CONTRIBUTION_GUARDRAIL, DONT_SHIP, PLANS, SHIP  # noqa: E402
 
 INK, MUTED, GRID, SURFACE = "#1f1f1e", "#6b6a63", "#e4e3de", "#ffffff"
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#8a5cd0"]  # fixed categorical order
-DESIGN_ORDER = ["customer", "zone", "switchback_zone", "switchback_city", "switchback_city_balanced"]
+SERIES = ["#2a78d6", "#eb6834", "#c2477a", "#1baf7a", "#eda100", "#8a5cd0"]  # fixed categorical order
+DESIGN_ORDER = [
+    "customer",
+    "zone",
+    "zone_paired",
+    "switchback_zone",
+    "switchback_city",
+    "switchback_city_balanced",
+]
+WINDOW_COLORS = {"zone x time": "#1baf7a", "city-wide": "#eda100"}
 SHORT = {
     "customer": "Customer A/B",
     "zone": "Zone randomization",
@@ -58,7 +66,7 @@ def chart_bias(results: Path) -> None:
         ("batching", "eta_min", "Batching: change in delivery time (min)", 1),
     ]
     n = len(DESIGN_ORDER)
-    fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.0), sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.0), sharey=True)
     fig.patch.set_facecolor(SURFACE)
     for ax, (tr, metric, title, k) in zip(axes.ravel(), panels, strict=True):
         _style(ax)
@@ -120,12 +128,12 @@ def chart_windows(results: Path) -> None:
             ax = axes[r, c]
             _style(ax)
             ax.grid(axis="y", color=GRID, linewidth=0.8)
-            for j, scope in enumerate(("zone x time", "city-wide")):
+            for scope in ("zone x time", "city-wide"):
                 for burn, (ls, marker) in BURN_STYLE.items():
                     sub = df[(df.metric == metric) & (df.scope == scope) & (df.burn_in_min == burn)]
                     sub = sub.sort_values("window_min")
                     vals = (sub[field].abs() if field == "bias" else sub[field]) * k
-                    ax.plot(sub.window_min, vals, ls, marker=marker, color=SERIES[2 + j], lw=1.8, ms=5)
+                    ax.plot(sub.window_min, vals, ls, marker=marker, color=WINDOW_COLORS[scope], lw=1.8, ms=5)
             head = df[
                 (df.metric == metric)
                 & (df.scope == "city-wide")
@@ -141,10 +149,7 @@ def chart_windows(results: Path) -> None:
             ax.set_title(f"{mtitle}: {ftitle}", loc="left", fontsize=10, color=INK)
             if r == 1:
                 ax.set_xlabel("Switchback window length", color=MUTED, fontsize=9)
-    handles = [
-        Line2D([], [], color=SERIES[2 + j], lw=2.5, label=s)
-        for j, s in enumerate(("zone x time", "city-wide"))
-    ]
+    handles = [Line2D([], [], color=c, lw=2.5, label=sc) for sc, c in WINDOW_COLORS.items()]
     handles += [
         Line2D([], [], color=MUTED, ls=ls, marker=mk, lw=1.5, label=f"{b}-min burn-in")
         for b, (ls, mk) in BURN_STYLE.items()
@@ -158,20 +163,24 @@ def chart_windows(results: Path) -> None:
             ms=11,
             mfc="none",
             mec=INK,
-            label="headline: city-wide 7 h, 60-min burn-in",
+            label="7 h + 60-min burn-in: the layout of the recommended (balanced) design",
         )
     )
     fig.legend(
         handles=handles,
         loc="lower center",
-        ncol=6,
+        ncol=3,
         frameon=False,
         fontsize=8.5,
         labelcolor=INK,
         handlelength=3.5,
     )
-    _title(fig, "Switchback window length and burn-in (fee cut): longer windows cut bias and cost precision")
-    fig.tight_layout(rect=(0, 0.05, 1, 0.95))
+    _title(
+        fig,
+        "Switchback window length and burn-in (fee cut, Bernoulli windows): longer windows cut bias and "
+        "cost precision",
+    )
+    fig.tight_layout(rect=(0, 0.08, 1, 0.95))
     fig.savefig(results / "switchback_windows.png", dpi=150)
     plt.close(fig)
 
@@ -187,15 +196,15 @@ def chart_peeking(results: Path) -> None:
     ax.grid(axis="y", color=GRID, linewidth=0.8)
     ax.plot(days, fpr, "-o", color=SERIES[1], lw=2, ms=6)
     ax.text(days[-1], fpr[-1] + 0.8, "stop at first p < 0.05", color=INK, fontsize=9, ha="right")
-    for name, label, color, dy in (
-        ("obrien_fleming", "O'Brien-Fleming, 14 looks", SERIES[0], 0.7),
-        ("msprt", "mSPRT, any number of looks", SERIES[2], -1.5),
+    for name, label, color in (
+        ("obrien_fleming", "O'Brien-Fleming, 14 looks", SERIES[0]),
+        ("msprt", "mSPRT, any number of looks", SERIES[3]),
     ):
         r = p[name]["rejection_rate"] * 100
         ax.plot(days[-1], r, "D", color=color, ms=8, markeredgecolor=SURFACE, markeredgewidth=2)
-        ax.text(days[-1] - 0.3, r + dy, f"{label}: {r:.1f}%", color=INK, fontsize=9, ha="right")
+        ax.text(days[-1] - 0.35, r, f"{label}: {r:.1f}%", color=INK, fontsize=9, ha="right", va="center")
     ax.axhline(5, color=MUTED, linestyle="--", lw=1)
-    ax.text(1.4, 5.4, "nominal 5%", color=MUTED, fontsize=8.5)
+    ax.text(1.4, 5.4, "nominal 5%", color=MUTED, fontsize=8.5, va="bottom")
     ax.set_xlabel("Days of daily peeking", color=MUTED, fontsize=9)
     ax.set_ylabel("False-positive rate, A/A (%)", color=MUTED, fontsize=9)
     ax.set_ylim(0, max(20, fpr.max() + 2))
@@ -207,7 +216,7 @@ def chart_peeking(results: Path) -> None:
 
 
 def chart_cuped(results: Path) -> None:
-    """Standard error of the orders lift with and without CUPED (fee cut)."""
+    """Spread across runs (SD) of the orders lift with and without CUPED (fee cut)."""
     c = _load(results, "cuped.json")
     keys = [("fee_cut/customer", "Customer A/B"), ("fee_cut/zone", "Zone randomization")]
     fig, ax = plt.subplots(figsize=(7.5, 3.2))
@@ -215,7 +224,7 @@ def chart_cuped(results: Path) -> None:
     _style(ax)
     for i, (k, _) in enumerate(keys):
         y = len(keys) - 1 - i
-        raw, adj = c[k]["mean_se_raw"] * 100, c[k]["mean_se_cuped"] * 100
+        raw, adj = c[k]["sd_raw"] * 100, c[k]["sd_cuped"] * 100
         ax.barh(y + 0.18, raw, height=0.32, color=SERIES[1], label="without CUPED" if i == 0 else None)
         ax.barh(y - 0.18, adj, height=0.32, color=SERIES[0], label="with CUPED" if i == 0 else None)
         ax.text(raw, y + 0.18, f" {raw:.2f} pp", va="center", fontsize=9, color=INK)
@@ -223,10 +232,10 @@ def chart_cuped(results: Path) -> None:
         ax.text(adj, y - 0.18, note, va="center", fontsize=9, color=INK)
     ax.set_yticks(range(len(keys)))
     ax.set_yticklabels([lbl for _, lbl in reversed(keys)])
-    ax.set_xlabel("Standard error of the orders lift (percentage points)", color=MUTED, fontsize=9)
+    ax.set_xlabel("SD of the orders-lift estimate across runs (percentage points)", color=MUTED, fontsize=9)
     ax.legend(frameon=False, fontsize=9, loc="lower right", labelcolor=INK)
     ax.set_title("CUPED with each unit's pre-period orders (fee cut)", loc="left", fontsize=10.5, color=INK)
-    ax.set_xlim(0, np.ceil(max(c[k]["mean_se_raw"] for k, _ in keys) * 100 * 1.15))
+    ax.set_xlim(0, np.ceil(max(c[k]["sd_raw"] for k, _ in keys) * 100 * 1.15))
     fig.tight_layout()
     fig.savefig(results / "cuped.png", dpi=150)
     plt.close(fig)
@@ -346,20 +355,27 @@ def write_memo(results: Path) -> None:
     if off:
         to = off["estimand"]
         do = comp["decisions"]["fee_cut_offpeak"]
-        so = comp["designs"]["fee_cut_offpeak"][rec]
+        so = comp["designs"]["fee_cut_offpeak"]
+        day = "switchback_city_day"
+        tm = so[rec]["orders_lift"]["truth"]
         off_lines = [
             "## The off-peak alternative (simulated)",
             "",
             "The same 1,000 KRW cut limited to 14:00-17:00, when couriers are least busy, has a true "
-            f"effect of {to['orders_lift'] * 100:+.1f}% orders, {to['eta_min']:+.2f} min delivery time, "
-            f"{to['late_pp']:+.2f} pp late deliveries and {to['contribution_lift'] * 100:+.1f}% total "
-            f"contribution over the whole day: the plan's call on the true effects is {do['truth']}. A "
-            "two-week "
-            f"balanced city-wide switchback says SHIP in {_pct(do[rec].get(SHIP, 0))} of runs and DON'T SHIP "
-            f"in {_pct(do[rec].get(DONT_SHIP, 0))}: the effect is small (its orders-lift SD across runs is "
-            f"{so['orders_lift']['sd_estimate'] * 100:.1f} pp) and its guardrail CIs are too wide to rule "
-            "out "
-            "harm. It is the safer change, but two weeks cannot show it.",
+            f"effect over the whole day of {to['orders_lift'] * 100:+.1f}% orders, "
+            f"{to['eta_min']:+.2f} min delivery time, {to['late_pp']:+.2f} pp late deliveries and "
+            f"{to['contribution_lift'] * 100:+.1f}% total contribution: the plan's call on the true "
+            f"effects is {do['truth']}.",
+            "",
+            "The 7-hour switchback is a poor design for it. The cut sits entirely inside the first window "
+            "(10:00-17:00), so on the 7 days whose second window is treated nothing changes and half the "
+            "test carries no contrast (true effect on its measured minutes: "
+            f"{tm * 100:+.2f}% orders). It says SHIP in {_pct(do[rec].get(SHIP, 0))} of runs and DON'T "
+            f"SHIP in {_pct(do[rec].get(DONT_SHIP, 0))}, mostly because its guardrail CIs are too wide. "
+            "A day-level switchback (the whole city treated on 7 of the 14 days) matches the change; it "
+            f"says SHIP in {_pct(do[day].get(SHIP, 0))} and DON'T SHIP in "
+            f"{_pct(do[day].get(DONT_SHIP, 0))} (orders-lift SD across runs "
+            f"{so[day]['orders_lift']['sd_estimate'] * 100:.1f} pp).",
             "",
         ]
     lines = [
@@ -446,6 +462,10 @@ def write_memo(results: Path) -> None:
         f"covered the truth in {_pct(d_sb['orders_lift']['ci_coverage'])} of runs for orders and "
         f"{_pct(d_sb['eta_min']['ci_coverage'])} for delivery time (14 day-clusters is few). A longer test "
         "would firm this up.",
+        "- The switchback's contribution-lift CIs are too wide (the SE treats the control mean as fixed "
+        "while both move with day-level demand); its contribution estimates are more precise than the CIs "
+        f"suggest (SD across runs {d_sb['contribution_lift']['sd_estimate'] * 100:.1f} pp, mean SE "
+        f"{d_sb['contribution_lift']['mean_se'] * 100:.1f} pp).",
         "- The A/B test is not wrong about what it measures: the lower fee does make a customer more "
         "likely to order *when nobody else's fee changed*. It is wrong about what happens when "
         "everyone gets the lower fee.",

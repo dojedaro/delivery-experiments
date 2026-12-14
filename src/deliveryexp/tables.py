@@ -38,6 +38,11 @@ def share(x: float) -> str:
     return f"{x * 100:.1f}%"
 
 
+def weeks(x: float) -> str:
+    """Weeks for 80% power; under one week is printed as '<1' (the extrapolation is meaningless there)."""
+    return "<1" if x < 1 else f"{x:.1f}"
+
+
 def _load(results: Path, name: str) -> dict:
     return json.loads((results / name).read_text(encoding="utf-8"))
 
@@ -48,7 +53,7 @@ def _md(header: list[str], rows: list[list[str]]) -> str:
     return "\n".join(out)
 
 
-CITY, BAL = "switchback_city", "switchback_city_balanced"
+CITY, BAL, DAY = "switchback_city", "switchback_city_balanced", "switchback_city_day"
 NAMES = {
     "customer": "Customer A/B, 50/50",
     "zone": "Zone randomization, 8 of 16 zones",
@@ -209,8 +214,8 @@ def build(results: Path) -> dict:
                 f"{signed(g(tr, CITY, m, 'bias') * k, nd)} / {g(tr, CITY, m, 'sd_estimate') * k:.{nd}f}",
                 f"{signed(g(tr, BAL, m, 'bias') * k, nd)} / {g(tr, BAL, m, 'sd_estimate') * k:.{nd}f}",
                 f"{ratio(tr, m):.2f}",
-                f"{g(tr, CITY, m, 'weeks_for_80pct_power_sd'):.1f} → "
-                f"{g(tr, BAL, m, 'weeks_for_80pct_power_sd'):.1f}",
+                f"{weeks(g(tr, CITY, m, 'weeks_for_80pct_power_sd'))} → "
+                f"{weeks(g(tr, BAL, m, 'weeks_for_80pct_power_sd'))}",
             ]
         )
     T["balanced"] = _md(
@@ -233,7 +238,11 @@ def build(results: Path) -> dict:
 
     rows = []
     for d, lab in ((CITY, "Bernoulli"), (BAL, "Balanced")):
-        for suffix, inf in (("", "CR1, t(13)"), ("_cr2", "CR2, t(13)"), ("_ri", "Randomization inference")):
+        for suffix, inf in (
+            ("", "CR1, t(13)"),
+            ("_cr2", "CR2, t(13)"),
+            ("_ri", "RI p-values; CI ≈ est ± RI critical value × SE"),
+        ):
             rows.append(
                 [
                     f"{lab}: {inf}",
@@ -345,31 +354,44 @@ def build(results: Path) -> dict:
         def go(d: str, m: str, f: str = "mean_estimate") -> float:
             return g("fee_cut_offpeak", d, m, f)
 
-        to = truth["fee_cut_offpeak"]["estimand"]
-        rows = [
-            [
-                "Truth (full day)",
-                lift(to["orders_lift"]),
-                signed(to["eta_min"], 2),
-                signed(to["late_pp"], 2),
-                lift(to["contribution_lift"]),
-                dec["fee_cut_offpeak"]["truth"],
-            ]
-        ]
-        for d in ("customer", BAL):
+        rows = []
+        for d, lab in (
+            ("customer", "Customer A/B"),
+            (BAL, "City-wide switchback, 7 h, balanced"),
+            (DAY, "City-wide day-level switchback, 7 of 14 days"),
+        ):
             rows.append(
                 [
-                    NAMES[d].replace("**", ""),
-                    f"{lift(go(d, 'orders_lift'))} (SD {go(d, 'orders_lift', 'sd_estimate') * 100:.1f})",
-                    f"{signed(go(d, 'eta_min'), 2)} (SD {go(d, 'eta_min', 'sd_estimate'):.2f})",
-                    f"{signed(go(d, 'late_pp'), 2)} (SD {go(d, 'late_pp', 'sd_estimate'):.2f})",
-                    lift(g("fee_cut_offpeak", d, "contribution_lift")),
-                    calls("fee_cut_offpeak", d) + " (SHIP / DON'T / none)",
+                    lab,
+                    f"{lift(go(d, 'orders_lift'))} ({lift(go(d, 'orders_lift', 'truth'), 2)})",
+                    f"{signed(go(d, 'eta_min'), 2)} ({signed(go(d, 'eta_min', 'truth'), 2)})",
+                    f"{signed(go(d, 'late_pp'), 2)} ({signed(go(d, 'late_pp', 'truth'), 2)})",
+                    f"{lift(go(d, 'contribution_lift'))} ({lift(go(d, 'contribution_lift', 'truth'))})",
+                    f"{go(d, 'orders_lift', 'sd_estimate') * 100:.1f} pp",
+                    calls("fee_cut_offpeak", d),
                 ]
             )
         T["offpeak"] = _md(
-            ["", "Orders", "Delivery time, min", "Late deliveries, pp", "Total contribution", "Call"], rows
+            [
+                "Design (off-peak cut)",
+                "Orders (truth)",
+                "Delivery time, min (truth)",
+                "Late deliveries, pp (truth)",
+                "Total contribution (truth)",
+                "SD of orders lift",
+                "SHIP / DON'T SHIP / no decision",
+            ],
+            rows,
         )
+        to = truth["fee_cut_offpeak"]["estimand"]
+        n["offpeak_truth"] = (
+            f"{lift(to['orders_lift'])} orders, {signed(to['eta_min'], 2)} min delivery time and "
+            f"{signed(to['late_pp'], 2)} pp late deliveries over the whole day"
+        )
+        gp = comp["guardrail_pass"]["fee_cut_offpeak"]
+        n["offpeak_late_pass"] = share(gp[BAL]["guardrail_late_pp_passes"])
+        n["offpeak_day_ship"] = share(dec["fee_cut_offpeak"][DAY].get(SHIP, 0))
+        n["offpeak_bal_dont"] = share(dec["fee_cut_offpeak"][BAL].get(DONT_SHIP, 0))
 
     # ---- zone designs
     rows = []
@@ -466,7 +488,7 @@ def build(results: Path) -> dict:
                 lab,
                 f"{c['variance_reduction'] * 100:.0f}% ({lo * 100:.0f}–{hi * 100:.0f}%)",
                 f"{c['variance_reduction'] * 100:.0f}% fewer {unit}",
-                f"{c['mde_80_raw'] * 100:.1f}% → {c['mde_80_cuped'] * 100:.1f}%",
+                f"{c['mde_80_raw_sd'] * 100:.1f}% → {c['mde_80_cuped_sd'] * 100:.1f}%",
             ]
         )
     T["cuped"] = _md(
@@ -504,6 +526,42 @@ def build(results: Path) -> dict:
         ["Rule", "A/A false-positive rate (± MC SE)", "Fee cut (customer A/B): power, mean day of stopping"],
         rows,
     )
+    # ---- every other number the README quotes
+    gpb = comp["guardrail_pass"]["batching"][BAL]
+    dri = comp["decisions_randomization_inference"]["batching"]
+    lvl = tf["control_level"]
+    n["batching_weeks"] = f"about {weeks(g('batching', BAL, 'eta_min', 'weeks_for_80pct_power_sd'))} weeks"
+    ratios = [ratio(tr, m) for tr, m in (("fee_cut", "orders_lift"), ("fee_cut", "eta_min"),
+                                          ("fee_cut", "late_pp"), ("batching", "eta_min"))]  # fmt: skip
+    n["variance_ratio_range"] = f"variance ratio {min(ratios):.2f}–{max(ratios):.2f}"
+    covs = [g(tr, d, "eta_min", "ci_coverage") for tr in ("fee_cut", "batching") for d in (CITY, BAL)]
+    n["eta_coverage_range"] = f"{min(covs) * 100:.0f}–{max(covs) * 100:.0f}% instead of 95%"
+    n["zone_mde"] = f"{g('fee_cut', 'zone_paired', 'eta_min', 'mde_80'):.1f} minutes"
+    n["fee_late_truth"] = f"{tf['estimand']['late_pp']:.1f} points of late deliveries"
+    n["fee_late_levels"] = f"{lvl['late_pct']:.1f}% → {lvl['late_pct'] + tf['estimand']['late_pp']:.1f}%"
+    n["fee_orders_truth"] = f"grow orders ({lift(tf['estimand']['orders_lift'])})"
+    n["fee_eta_truth_rec"] = f"adds {tf['estimand']['eta_min']:.1f} minutes to every delivery"
+    n["ri_aa_orders"] = (
+        f"{share(comp['aa'][CITY]['orders_lift']['rejection_rate'])} → "
+        f"{share(comp['aa'][CITY]['orders_lift_ri']['rejection_rate'])}"
+    )
+    ms = marg["fee_cut"]["customer"]
+    n["margin_ship_range"] = f"from {share(ms['0.5'].get(SHIP, 0))} to {share(ms['3'].get(SHIP, 0))}"
+    n["batching_ship"] = f"SHIP in only {share(dec['batching'][BAL].get(SHIP, 0))} of runs"
+    n["batching_dont"] = f"DON'T SHIP in {share(dec['batching'][BAL].get(DONT_SHIP, 0))}"
+    n["batching_orders_guard"] = f"{share(gpb['guardrail_orders_lift_passes'])} of runs"
+    n["batching_late_guard"] = f"{share(gpb['guardrail_late_pp_passes'])}"
+    n["batching_ship_ri"] = (
+        f"{share(dri[BAL].get(SHIP, 0))} with randomization inference vs. "
+        f"{share(dec['batching'][BAL].get(SHIP, 0))} with CR1"
+    )
+    n["bal_eta_vs_truth"] = (
+        f"{signed(g('batching', BAL, 'eta_min'), 2)} vs. {signed(mm('batching', BAL, 'eta_min'), 2)} minutes"
+    )
+    n["fee_late_above_zero"] = share(g("fee_cut", BAL, "late_pp", "share_ci_above_zero"))
+    n["ab_ship_fee"] = share(dec["fee_cut"]["customer"].get(SHIP, 0))
+    run = _load(results, "run_info.json")
+    n["runtime"] = f"{run['runtime_seconds']:.0f} s with {run['workers']} worker processes"
     return {"numbers": n, "tables": T}
 
 

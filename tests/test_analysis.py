@@ -3,7 +3,12 @@ import pytest
 import statsmodels.api as sm
 
 from deliveryexp import designs
-from deliveryexp.analysis import analyze_customer_ab, analyze_switchback, analyze_zone, switchback_projector
+from deliveryexp.analysis import (
+    analyze_customer_ab,
+    analyze_switchback,
+    analyze_zone,
+    switchback_projector,
+)
 from deliveryexp.config import FEE_CUT, NULL, MarketConfig
 from deliveryexp.simulator import build_city, draw_customers, realize, simulate
 
@@ -70,3 +75,34 @@ def test_realize_is_needed_only_once_per_readout():
     out = _sim(NULL, d, customers, rng)
     real = realize(out, rng)
     assert real.late.sum() == pytest.approx(out.late.sum(), rel=0.1)
+
+
+def test_matched_pair_intervals_are_calibrated_under_an_iid_null():
+    # 16 iid zones with unequal sizes, pairs by a noisy size proxy, no effect: ~95% coverage
+    from deliveryexp.analysis import paired_readout
+    from deliveryexp.simulator import FIELDS
+
+    rng = np.random.default_rng(11)
+    cover = []
+    est_all, se_all = [], []
+    for _ in range(2000):
+        size = np.exp(rng.normal(0, 0.35, 16))
+        pre = rng.poisson(400 * size).astype(float)
+        orders = rng.poisson(400 * size * np.exp(rng.normal(0, 0.1, 16))).astype(float)
+        fields = {
+            k: orders * f for k, f in zip(FIELDS, (0.97, 0.97, 0.2, 0.03, 35, 24000, 1800), strict=True)
+        }
+        order = np.argsort(-pre)
+        pair = np.empty(16, int)
+        pair[order] = np.arange(16) // 2
+        flip = rng.random(8) < 0.5
+        treated = np.zeros(16, bool)
+        for p in range(8):
+            a, b = order[2 * p], order[2 * p + 1]
+            treated[a if flip[p] else b] = True
+        e = paired_readout(fields, pre, pair, treated)["orders_lift"]
+        cover.append(e.covers(0.0))
+        est_all.append(e.estimate)
+        se_all.append(e.se)
+    assert 0.93 <= np.mean(cover) <= 0.97
+    assert np.mean(se_all) / np.std(est_all) == pytest.approx(1.0, abs=0.12)

@@ -117,6 +117,7 @@ def switchback_assignment(
     * Bernoulli (``balanced=False``): every window (every zone-window unless ``city_wide``) is
       treated independently with probability 1/2. With day fixed effects, a day whose windows all
       got the same arm carries no information about the treatment.
+    * Day-level (``balanced=True``, one window a day): exactly half the days are treated.
     * Balanced (``balanced=True``, city-wide only, even ``windows_per_day``): every day has exactly
       half its windows treated, so every day is informative. Degenerate draws, where the arm is
       collinear with the window of the day (e.g. the lunch window treated on all 14 days), are
@@ -134,8 +135,13 @@ def switchback_assignment(
         if city_wide:
             return np.repeat(rng.random((n_draws, 1, n_periods)) < 0.5, n_zones, axis=1)
         return rng.random((n_draws, n_zones, n_periods)) < 0.5
-    if not city_wide or windows_per_day % 2:
-        raise ValueError("balanced assignment needs a city-wide switchback with an even number of windows")
+    if not city_wide or (windows_per_day % 2 and windows_per_day != 1):
+        raise ValueError(
+            "balanced assignment needs a city-wide switchback with 1 or an even number of windows"
+        )
+    if windows_per_day == 1:  # day-level switchback: exactly half the days treated
+        days = np.argsort(rng.random((n_draws, n_days)), axis=1) < n_days // 2
+        return np.repeat(days[:, None, :], n_zones, axis=1)
     w = windows_per_day
     base = ((np.arange(w)[None, :] - np.arange(n_days)[:, None]) % w) < w // 2  # (D, W)
     day_perm = np.argsort(rng.random((n_draws, n_days)), axis=1)

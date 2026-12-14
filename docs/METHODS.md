@@ -21,6 +21,15 @@ Companion to the [README](../README.md). Everything here describes code in
   collinear with the window of the day. For W windows a day the scheme is a cyclic base (day i
   treats windows i … i + W/2 − 1 mod W) with randomly permuted days and window labels;
   `switchback_assignment` documents it and the tests check it.
+  Caveats of the balanced design: (1) every day switches arms at 17:00, so it has the most
+  carryover exposure possible for two windows a day (the bias stays small here, partly because the
+  simulator resets overnight; see the README); (2) it does not stratify on weekday, so weekends can
+  fall unevenly on the two window positions; (3) the analysis uses t(13) like the Bernoulli design,
+  although with window-of-day effects also estimated from 14 day-clusters t(12) would be a little
+  more conservative.
+- **City-wide day-level switchback** (used only for the off-peak fee cut): the whole city is
+  treated on exactly 7 of the 14 days, all day. It has no day fixed effects (they would absorb the
+  arm), clusters by day, t(13).
 - A/A versions of each. Switchbacks drop the first minutes of every window (burn-in), so leftover
   backlog and quoted ETAs from the previous window are not scored; they are compared with the
   true effect on the minutes they measure.
@@ -32,8 +41,10 @@ Companion to the [README](../README.md). Everything here describes code in
   bootstrap, and shown to be wider than a naive per-order SE).
 - **Zone design:** zones are the units, Student t with 14 df (13 with CUPED).
 - **Matched pairs:** regression of each zone total on treatment, pair fixed effects and the zone's
-  pre-period orders (regression adjustment); CR1 SEs clustered by pair, t with 6 df (8 pairs, one
-  df for the covariate).
+  pre-period orders (regression adjustment); cluster-robust SEs by pair with small-sample factor
+  G / (G − 2) (two parameters not nested in the pairs), t with 6 df (8 pairs, one df for the
+  covariate). The usual CR1 factor would also count the 8 pair effects, which are absorbed within
+  clusters, and inflate the SE about 1.5×; a test checks ~95% coverage under an iid null.
 - **Switchbacks:** two-way fixed-effects regression (zone × window-of-day, day) solved once per
   layout by Frisch–Waugh–Lovell; CR1 cluster-robust SEs by zone-day (by day for the city-wide
   designs) with t(G − 1); CR2 bias-reduced SEs; ratio metrics via the joint covariance of numerator
@@ -43,12 +54,20 @@ Companion to the [README](../README.md). Everything here describes code in
 - **Randomization inference** for the city-wide switchbacks: 1,000 re-draws of the window
   assignment per replication **under the design's own scheme** (Bernoulli or balanced), each one
   matrix product through the fixed projector; tested for exactness by full enumeration on a toy
-  design.
+  design. The RI p-value is exact under the sharp null; the RI interval (estimate ± RI critical
+  value × SE) is an approximation, not a test inversion.
+- **Known limitation, lift SEs:** lifts are b / (control mean) with the control mean treated as
+  fixed. When the effect is large and scales with the day's demand (the fee cut's −50% total
+  contribution), coefficient and control mean co-move and the SE is too wide: for the balanced
+  switchback, the contribution-lift SE is about 2.4× the spread across runs. A cluster-level delta
+  method with the raw control mean made it wider still, so it was not adopted.
 - **CUPED**, **SRM** chi-square check on assignment units, **power / MDE** with the design's own
   t degrees of freedom, **O'Brien–Fleming** boundaries by exact recursive numerical integration
   (reproduces the published K = 5 constant 2.040) and **mSPRT** with a normal mixture.
 - **Decision readout** ([`decision.py`](../src/deliveryexp/decision.py)): primary metric plus
-  non-inferiority guardrails, SRM gate, SHIP / DON'T SHIP / NO DECISION / INVALID. The margins
+  non-inferiority guardrails, SRM gate, SHIP / DON'T SHIP / NO DECISION / INVALID. Calls use the
+  CR1 intervals with t(G − 1); `decisions_randomization_inference` in `design_comparison.json`
+  repeats them with RI intervals for the city-wide switchbacks. The margins
   were fixed after a pilot (not a formal pre-registration); the README reports the calls under
   other late-delivery margins and with a total-contribution guardrail added.
 

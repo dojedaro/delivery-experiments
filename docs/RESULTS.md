@@ -5,7 +5,9 @@ Companion to the [README](../README.md); every table here is generated into
 
 ### Inference for the city-wide switchbacks
 
-**Inference.** A/A false-positive rates and CI coverage, 500 replications each (Monte Carlo SE
+**Inference.** A/A false-positive rates and CI coverage. The RI
+p-values are exact under the sharp null; the RI intervals (estimate ± RI critical value × SE) are an
+approximation, not a test inversion. Rates and coverage, 500 replications each (Monte Carlo SE
 about ±1.0 point on a 5% rate and ±1.3 points on a 90% coverage). Randomization inference re-runs
 each design's own assignment scheme 1,000 times on the observed outcomes.
 
@@ -13,10 +15,10 @@ each design's own assignment scheme 1,000 times on the observed outcomes.
 |---|---|---|---|
 | Bernoulli: CR1, t(13) | 9.0% / 4.4% / 4.8% | 90.8% / 84.4% / 88.6% | 92.2% / 79.2% / 85.6% |
 | Bernoulli: CR2, t(13) | 8.6% / 3.6% / 4.4% | 91.8% / 85.6% / 89.2% | 92.2% / 81.4% / 87.2% |
-| Bernoulli: Randomization inference | 5.6% / 4.0% / 3.8% | 94.2% / 86.8% / 92.0% | 94.4% / 81.2% / 89.2% |
+| Bernoulli: RI p-values; CI ≈ est ± RI critical value × SE | 5.6% / 4.0% / 3.8% | 94.2% / 86.8% / 92.0% | 94.4% / 81.2% / 89.2% |
 | Balanced: CR1, t(13) | 5.2% / 2.8% / 3.6% | 94.2% / 88.4% / 93.4% | 95.8% / 80.2% / 86.4% |
 | Balanced: CR2, t(13) | 5.6% / 2.8% / 3.6% | 93.8% / 88.0% / 93.0% | 95.6% / 80.0% / 86.2% |
-| Balanced: Randomization inference | 5.0% / 4.8% / 4.4% | 93.6% / 88.2% / 93.2% | 95.4% / 80.2% / 86.4% |
+| Balanced: RI p-values; CI ≈ est ± RI critical value × SE | 5.0% / 4.8% / 4.4% | 93.6% / 88.2% / 93.2% | 95.4% / 80.2% / 86.4% |
 
 Randomization inference fixes the Bernoulli design's A/A false-positive rate on orders, and the
 balanced design is calibrated under the null with any of the three methods. Neither fixes
@@ -50,12 +52,13 @@ depends on that choice; the balanced switchback's calls do not:
 ### Zone designs: matched pairs
 
 Complete randomization of 16 unequal zones is a weak baseline. Pairing zones by expected
-pre-period orders and adjusting for pre-period orders halves the spread, but not enough:
+pre-period orders and adjusting for pre-period orders halves the spread and brings the
+delivery-time MDE down to 6.4 minutes, still too large for a 3-minute effect over two weeks:
 
 | Design (fee cut) | SD of orders lift | SD of delivery-time effect | MDE, delivery time (80% power) | Coverage (time) | Orders bias |
 |---|---|---|---|---|---|
 | Zone randomization, 8 of 16 zones | 4.6 pp | 4.01 min | 11.8 min | 94.6% | +1.0 pp |
-| Zone matched pairs + regression adjustment | 2.4 pp | 2.08 min | 9.3 min | 96.6% | +1.1 pp |
+| Zone matched pairs + regression adjustment | 2.4 pp | 2.08 min | 6.4 min | 91.6% | +1.1 pp |
 
 ### Switchback window length: bias against variance
 
@@ -102,14 +105,15 @@ delivery-time miss is near-total in every setting.
 
 ### CUPED
 
-![CUPED standard errors](../results/cuped.png)
+![CUPED: spread of the orders-lift estimate across runs](../results/cuped.png)
 
-Adjusting each unit's outcome with its own pre-period orders ([`results/cuped.json`](../results/cuped.json)):
+Adjusting each unit's outcome with its own pre-period orders; the chart and the MDE column use
+the spread of the estimates across runs, the same basis as the variance reduction ([`results/cuped.json`](../results/cuped.json)):
 
 | Design (fee cut) | Variance reduction (95% CI) | Equivalent sample-size saving | MDE at 80% power, without → with |
 |---|---|---|---|
-| Customer A/B | 42% (35–48%) | 42% fewer customers | 6.4% → 4.6% |
-| Zone randomization | 74% (71–77%) | 74% fewer zones (or weeks) | 13.2% → 7.3% |
+| Customer A/B | 42% (35–48%) | 42% fewer customers | 6.5% → 5.0% |
+| Zone randomization | 74% (71–77%) | 74% fewer zones (or weeks) | 13.8% → 7.0% |
 
 CUPED changes precision, not bias: on the customer A/B it tightens the CI around the wrong number
 (coverage falls from 71.6% to 50.6%). The size of the gain is a property of the synthetic
