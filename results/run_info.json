@@ -4,6 +4,8 @@
   "replications_per_design": 500,
   "replications_ground_truth": 1000,
   "replications_peeking": 2000,
+  "replications_sensitivity": 300,
+  "randomization_inference_draws": 1000,
   "designs": {
     "customer": {
       "kind": "customer",
@@ -26,9 +28,9 @@
       "burn_in_min": 60
     }
   },
-  "n_tasks": 40,
+  "n_tasks": 52,
   "workers": 8,
-  "runtime_seconds": 182.9,
+  "runtime_seconds": 299.6,
   "python": "3.14.2",
   "platform": "Windows-11-10.0.26200-SP0",
   "cpu_count": 12,

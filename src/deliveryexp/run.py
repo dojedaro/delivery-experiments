@@ -30,6 +30,7 @@ from .experiments import (
     study_bias,
     study_cuped,
     study_peeking,
+    study_sensitivity,
     study_windows,
 )
 from .simulator import build_city
@@ -67,6 +68,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--reps", type=int, default=500, help="replications per design")
     ap.add_argument("--truth-reps", type=int, default=1000)
     ap.add_argument("--peeking-reps", type=int, default=2000)
+    ap.add_argument("--sensitivity-reps", type=int, default=300)
+    ap.add_argument("--ri-draws", type=int, default=1000, help="re-randomizations per replication")
     ap.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)))
     ap.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args(argv)
@@ -78,7 +81,15 @@ def main(argv: list[str] | None = None) -> None:
 
         t0 = time.time()
         cfg = MarketConfig()
-        spec = RunSpec(args.reps, args.truth_reps, args.peeking_reps, 100, args.seed)
+        spec = RunSpec(
+            args.reps,
+            args.truth_reps,
+            args.peeking_reps,
+            100,
+            args.seed,
+            args.sensitivity_reps,
+            args.ri_draws,
+        )
         tasks = build_tasks()
         print(f"{len(tasks)} tasks on {args.workers} workers")
         # one BLAS thread per worker process; without this, parallel workers oversubscribe the CPU
@@ -100,7 +111,8 @@ def main(argv: list[str] | None = None) -> None:
             out / "design_comparison.csv", index=False, float_format="%.6g"
         )
         reps.to_csv(out / "replications.csv", index=False, float_format="%.6g")
-        study_windows(results, summary["truth"]["fee_cut"]["estimand"]).to_csv(
+        study_sensitivity(results).to_csv(out / "sensitivity.csv", index=False, float_format="%.6g")
+        study_windows(results, summary["truth"]["fee_cut"]).to_csv(
             out / "switchback_windows.csv", index=False, float_format="%.6g"
         )
         _json(study_cuped(results, summary), out / "cuped.json")
@@ -126,6 +138,8 @@ def main(argv: list[str] | None = None) -> None:
             "replications_per_design": args.reps,
             "replications_ground_truth": args.truth_reps,
             "replications_peeking": args.peeking_reps,
+            "replications_sensitivity": args.sensitivity_reps,
+            "randomization_inference_draws": args.ri_draws,
             "designs": {
                 k: {"kind": v[0], "window_min": v[1], "burn_in_min": v[2]} for k, v in DESIGNS.items()
             },
@@ -151,6 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     report.chart_windows(out)
     report.chart_peeking(out)
     report.chart_cuped(out)
+    report.chart_sensitivity(out)
     print(f"results in {out}/")
 
 

@@ -44,6 +44,21 @@ def global_world(cfg: MarketConfig, n_reps: int, treated: bool) -> Design:
     return Design("all_treated" if treated else "all_control", assign, period, bucket, 2)
 
 
+def global_world_by_slot(cfg: MarketConfig, n_reps: int, treated: bool) -> Design:
+    """Like :func:`global_world`, but experiment-period totals are kept per slot of the day.
+
+    Bucket 0 is the pre-period; bucket 1 + s holds slot s of every experiment day, so the truth can
+    be computed on exactly the minutes a switchback layout measures.
+    """
+    days = np.repeat(np.arange(cfg.n_days), cfg.slots_per_day)
+    slot = np.tile(np.arange(cfg.slots_per_day), cfg.n_days)
+    is_exp = days >= cfg.days_pre
+    period = np.where(is_exp, 0, -1)
+    bucket = np.where(is_exp, 1 + slot, 0)
+    assign = np.full((n_reps, cfg.n_zones, N_GROUPS, 1), treated)
+    return Design("all_treated" if treated else "all_control", assign, period, bucket, 1 + cfg.slots_per_day)
+
+
 def customer_ab(cfg: MarketConfig, n_reps: int) -> Design:
     """Customer-level 50/50 A/B: group 1 of every zone is treated, group 0 is control.
 

@@ -6,7 +6,7 @@
 
 The fee cut raises orders by about **8.7%** across the city, but because couriers are shared it also lengthens every delivery by **3.0 minutes** and raises the late-delivery rate by **6.9 points** (from 20.6% to 27.4%). That breaches the pre-registered guardrails (Late-delivery rate no worse than +2 pp, Delivery time (ETA) no worse than +2 min, Cancellation rate no worse than +0.5 pp). It also costs 1,000 KRW of contribution on every order (contribution per completed order 1,851 -> 851 KRW).
 
-The customer-level A/B test reads this very differently: it reports a **11.9%** order lift on average across 500 simulated runs, overstating the true lift by **37%**, and it sees **no delivery-time cost** (+0.04 min), because treated and control customers wait for the same couriers. Read with the same pre-registered decision rule, the customer A/B says SHIP in **76%** of runs and detects the late-delivery increase (95% CI above zero) in 5%. The city-wide switchback, which compares whole-city time windows so both arms get their own courier congestion, says DON'T SHIP in **100%** of runs and detects the late-delivery increase in 56%. In the other 44% its DON'T SHIP comes from CIs too wide to rule out harm, not from a detected harm: it is close to unbiased but under-powered at two weeks (about 3.5 weeks for 80% power on the late-delivery effect).
+The customer-level A/B test reads this very differently: it reports a **11.9%** order lift on average across 500 simulated runs, overstating the true lift by **37%**, and it sees **no delivery-time cost** (+0.04 min), because treated and control customers wait for the same couriers. Read with the same pre-registered decision rule, the customer A/B says SHIP in **75.8%** of runs and detects the late-delivery increase (95% CI above zero) in 4.8%. The city-wide switchback, which compares whole-city time windows so both arms get their own courier congestion, says DON'T SHIP in **99.8%** of runs and detects the late-delivery increase in 55.8%. In the other 44.2% its DON'T SHIP comes from CIs too wide to rule out harm, not from a detected harm: it is close to unbiased but under-powered at two weeks (about 3.7 weeks for 80% power on the late-delivery effect).
 
 ## What each test reported (one run each, the first replication; not selected)
 
@@ -23,6 +23,8 @@ The customer-level A/B test reads this very differently: it reports a **11.9%** 
 | Contribution per completed order | -1,006 KRW (95% CI -1,048 to -965) |
 
 Sample-ratio check: p = 1.00 (pass). Decision under the plan: **DON'T SHIP** (primary Orders: win; guardrail Cancellation rate cannot rule out harm above 0.5 pp).
+
+This run happens to land in the 24% of customer A/B runs that do not say SHIP, because sampling noise pushed a guardrail's CI past its margin (reasons above), not because the test measured the congestion cost; across replications the same test says SHIP 75.8% of the time while showing essentially no delivery-time or late-delivery cost.
 
 ### City-wide switchback (whole city alternates every 7 hours, first 60 minutes of each window dropped)
 
@@ -51,6 +53,6 @@ Sample-ratio check: p = 0.45 (pass). Decision under the plan: **DON'T SHIP** (pr
 
 ## Caveats
 
-- The city-wide switchback is close to unbiased here but noisy: its orders-lift SD across runs is 1.9 pp and its 95% CIs covered the truth in 90% of runs (14 day-clusters is few). A longer test or a randomization-inference p-value would firm this up.
+- The city-wide switchback is close to unbiased here but noisy: its orders-lift SD across runs is 1.9 pp and its cluster-robust 95% CIs covered the truth in 91% of runs (14 day-clusters is few). Randomization inference brings orders-lift coverage to 94% (CR1: 91%). A longer test would firm this up.
 - The A/B test is not wrong about what it measures: the lower fee does make a customer more likely to order *when nobody else's fee changed*. It is wrong about what happens when everyone gets the lower fee.
 - A fee cut targeted at off-peak hours, when couriers are idle, could pass the guardrails; it was not tested.

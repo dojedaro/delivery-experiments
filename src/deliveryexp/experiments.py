@@ -7,7 +7,7 @@ and design name, so every number in ``results/`` is reproducible from a clean ru
 from __future__ import annotations
 
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -37,6 +37,11 @@ METRICS = (
     "gmv_lift",
     "contribution_per_order",
 )
+# alternative inference for the switchbacks: CR2 (bias-reduced) and randomization inference
+INFERENCE_VARIANTS = tuple(
+    f"{m}_{v}" for v in ("cr2", "ri") for m in ("orders_lift", "eta_min", "late_pp", "cancel_pp")
+)
+ALL_METRICS = METRICS + INFERENCE_VARIANTS
 
 
 TEST_WEEKS = 2  # the experiment period is 14 days
@@ -51,6 +56,8 @@ class RunSpec:
     n_reps_peeking: int = 1000
     chunk: int = 100
     base_seed: int = 2026
+    n_reps_sensitivity: int = 300
+    ri_draws: int = 1000  # re-randomizations per replication for randomization inference
 
 
 def _rng(base_seed: int, *keys: str | int) -> np.random.Generator:
@@ -66,42 +73,17 @@ def _chunks(n: int, size: int) -> list[int]:
 # Ground truth
 
 
-def ground_truth(cfg: MarketConfig, city: City, treatment: Treatment, spec: RunSpec) -> dict:
-    """Global average treatment effect: all-treated world vs all-control world.
+def layout_mask(cfg: MarketConfig, window: int, burn_in: int) -> np.ndarray:
+    """Slots of the day that a switchback layout measures (all slots if window == 0)."""
+    slot = np.arange(cfg.slots_per_day)
+    if window == 0:
+        return np.ones(slot.size, dtype=bool)
+    return (slot % (window // cfg.slot_minutes)) >= burn_in // cfg.slot_minutes
 
-    Both worlds of a replication share the seed (common random numbers: the same customers,
-    weather and zone shocks), so the per-replication difference is precise. The GATE of each
-    metric is the mean over replications of (treated-world metric - control-world metric); its
-    Monte Carlo SE is the sd of those differences / sqrt(R).
-    """
-    diffs: dict[str, list[np.ndarray]] = {}
-    levels: dict[str, list[np.ndarray]] = {}
-    for i, n in enumerate(_chunks(spec.n_reps_truth, spec.chunk)):
-        per_world = {}
-        for treated in (False, True):
-            rng = _rng(spec.base_seed, "truth", treatment.name, i)
-            customers = draw_customers(cfg, n, rng)
-            d = designs.global_world(cfg, n, treated)
-            out = simulate(
-                cfg, city, treatment, customers, d.assign, d.period_of_step, d.bucket_of_step, 2, rng
-            )
-            per_world[treated] = world_metrics(world_totals(out))
-        for k in per_world[False]:
-            c, t = per_world[False][k], per_world[True][k]
-            levels.setdefault(k, []).append(c)
-            if k in ("orders", "gmv", "contribution_total"):
-                diffs.setdefault(k, []).append(t / c - 1)
-            else:
-                diffs.setdefault(k, []).append(t - c)
-    res = {"n_reps": spec.n_reps_truth, "control_level": {}, "effect": {}, "effect_mc_se": {}}
-    for k in diffs:
-        dv, lv = np.concatenate(diffs[k]), np.concatenate(levels[k])
-        res["control_level"][k] = float(lv.mean())
-        res["effect"][k] = float(dv.mean())
-        res["effect_mc_se"][k] = float(dv.std(ddof=1) / np.sqrt(dv.size))
-    eff = res["effect"]
-    # same names and units as the design estimates (lifts as fractions, rates in points)
-    res["estimand"] = {
+
+def _estimand(eff: dict[str, float]) -> dict[str, float]:
+    """Same names and units as the design estimates (lifts as fractions, rates in points)."""
+    return {
         "orders_lift": eff["orders"],
         "orders_lift_cuped": eff["orders"],
         "gmv_lift": eff["gmv"],
@@ -109,6 +91,63 @@ def ground_truth(cfg: MarketConfig, city: City, treatment: Treatment, spec: RunS
         "late_pp": eff["late_pct"],
         "cancel_pp": eff["cancel_pct"],
         "contribution_per_order": eff["contribution_per_order"],
+    }
+
+
+def ground_truth(
+    cfg: MarketConfig, city: City, treatment: Treatment, spec: RunSpec, layouts: tuple = ()
+) -> dict:
+    """Global average treatment effect: all-treated world vs all-control world.
+
+    Both worlds of a replication share the seed (common random numbers: the same customers,
+    weather and zone shocks), so the per-replication difference is precise. The GATE of each
+    metric is the mean over replications of (treated-world metric - control-world metric); its
+    Monte Carlo SE is the sd of those differences / sqrt(R).
+
+    ``estimand`` uses every slot of the test. ``estimand_by_layout["<window>_<burn_in>"]`` uses
+    only the slots a switchback layout measures (it drops each window's burn-in minutes), so a
+    switchback is compared with the effect on the same minutes of the day it actually scores.
+    """
+    masks = {"all": layout_mask(cfg, 0, 0)}
+    masks.update({f"{w}_{b}": layout_mask(cfg, w, b) for w, b in layouts})
+    diffs: dict[str, dict[str, list[np.ndarray]]] = {k: {} for k in masks}
+    levels: dict[str, list[np.ndarray]] = {}
+    for i, n in enumerate(_chunks(spec.n_reps_truth, spec.chunk)):
+        per_world = {}
+        for treated in (False, True):
+            rng = _rng(spec.base_seed, "truth", treatment.name, i)
+            customers = draw_customers(cfg, n, rng)
+            d = designs.global_world_by_slot(cfg, n, treated)
+            out = simulate(
+                cfg,
+                city,
+                treatment,
+                customers,
+                d.assign,
+                d.period_of_step,
+                d.bucket_of_step,
+                d.n_buckets,
+                rng,
+            )
+            per_world[treated] = {k: world_metrics(world_totals(out, m)) for k, m in masks.items()}
+        for lay in masks:
+            for k in per_world[False][lay]:
+                c, t = per_world[False][lay][k], per_world[True][lay][k]
+                if lay == "all":
+                    levels.setdefault(k, []).append(c)
+                rel = k in ("orders", "gmv", "contribution_total")
+                diffs[lay].setdefault(k, []).append(t / c - 1 if rel else t - c)
+    res: dict = {"n_reps": spec.n_reps_truth, "control_level": {}, "effect": {}, "effect_mc_se": {}}
+    for k in diffs["all"]:
+        dv, lv = np.concatenate(diffs["all"][k]), np.concatenate(levels[k])
+        res["control_level"][k] = float(lv.mean())
+        res["effect"][k] = float(dv.mean())
+        res["effect_mc_se"][k] = float(dv.std(ddof=1) / np.sqrt(dv.size))
+    res["estimand"] = _estimand(res["effect"])
+    res["estimand_by_layout"] = {
+        lay: _estimand({k: float(np.concatenate(v).mean()) for k, v in diffs[lay].items()})
+        for lay in masks
+        if lay != "all"
     }
     return res
 
@@ -128,6 +167,8 @@ def run_design(
     window: int = 60,
     burn_in: int = 20,
     n_reps: int | None = None,
+    cr2: bool = False,
+    ri_draws: int = 0,
 ) -> DesignRows:
     """Simulate and analyze ``n_reps`` replications of one design.
 
@@ -158,16 +199,25 @@ def run_design(
             rows += analyze_zone(out, d, rng)
         else:
             assert proj is not None
-            rows += analyze_switchback(out, d, *proj, rng)
+            rows += analyze_switchback(out, d, *proj, rng, cr2=cr2, ri_draws=ri_draws)
     return rows
 
 
-def summarize(rows: DesignRows, truth: dict[str, float], metrics: tuple[str, ...] = METRICS) -> dict:
-    """Bias, spread, SE calibration, CI coverage of the truth, and rejection rate per metric."""
+def summarize(rows: DesignRows, truth: dict[str, float], metrics: tuple[str, ...] = ALL_METRICS) -> dict:
+    """Bias, spread, SE calibration, CI coverage of the truth, and rejection rate per metric.
+
+    The MDE uses the Student t quantile with the estimator's own degrees of freedom (e.g. 14 for
+    zones, 13 for a city-wide switchback); ``weeks_for_80pct_power`` scales it assuming the SE
+    shrinks as 1/sqrt(test length) with the df held fixed.
+    """
     out = {}
-    for m in metrics:
-        if m not in rows[0]:
+    for name in metrics:
+        if name not in rows[0]:
             continue
+        m = name
+        base = name.removesuffix("_cr2").removesuffix("_ri")
+        df = rows[0][m].df  # type: ignore[union-attr]
+        truth = {**truth, m: truth[base]}
         est = np.array([r[m].estimate for r in rows])  # type: ignore[union-attr]
         se = np.array([r[m].se for r in rows])  # type: ignore[union-attr]
         cover = np.array([r[m].covers(truth[m]) for r in rows])  # type: ignore[union-attr]
@@ -186,20 +236,29 @@ def summarize(rows: DesignRows, truth: dict[str, float], metrics: tuple[str, ...
             "rejection_rate": float(reject.mean()),
             "estimate_p05": float(np.percentile(est, 5)),
             "estimate_p95": float(np.percentile(est, 95)),
-            "mde_80": mde(float(se.mean())),
+            "df": df,
+            "mde_80": mde(float(se.mean()), df=df),
             # test length for 80% power at the true effect if the SE shrinks as 1/sqrt(duration);
             # only meaningful for designs whose bias is small relative to the effect
-            "weeks_for_80pct_power": float(TEST_WEEKS * (mde(float(se.mean())) / truth[m]) ** 2)
+            "weeks_for_80pct_power": float(TEST_WEEKS * (mde(float(se.mean()), df=df) / truth[m]) ** 2)
+            if truth[m]
+            else None,
+            # same, from the across-replication SD instead of the mean SE: honest when SEs are too small
+            "weeks_for_80pct_power_sd": float(
+                TEST_WEEKS * (mde(float(est.std(ddof=1)), df=df) / truth[m]) ** 2
+            )
             if truth[m]
             else None,
         }
+        if name.endswith("_ri"):  # RI has its own critical value; t-based MDEs do not apply
+            out[m].update(mde_80=None, weeks_for_80pct_power=None, weeks_for_80pct_power_sd=None, df=None)
     return out
 
 
 def rows_to_frame(rows: DesignRows, **labels: str) -> pd.DataFrame:
     recs = []
     for i, r in enumerate(rows):
-        for m in METRICS:
+        for m in ALL_METRICS:
             if m in r:
                 e = r[m]
                 recs.append({**labels, "rep": i, "metric": m, **e.to_dict()})  # type: ignore[union-attr]
@@ -224,6 +283,10 @@ DESIGN_LABELS = {
     "switchback_zone": "Zone x time switchback (60-min windows, 20-min burn-in)",
     "switchback_city": "City-wide switchback (7-hour windows, 60-min burn-in)",
 }
+SENSITIVITY: dict[str, tuple[float, ...]] = {  # customer A/B bias vs these market parameters
+    "peak_headroom": (1.1, 1.3, 1.5, 1.8),
+    "beta_eta_per_10min": (0.0, 0.06, 0.12, 0.24),
+}
 WINDOWS = (30, 60, 120, 210, 420)
 BURN_INS = (0, 20, 60)
 
@@ -236,13 +299,18 @@ class Task:
     window: int = 0
     burn_in: int = 0
     name: str = ""
+    cr2: bool = False
+    ri: bool = False
+    override: tuple = ()  # (MarketConfig field, value) pairs, for the sensitivity sweep
 
 
 def build_tasks() -> list[Task]:
     tasks = [Task("truth", t) for t in ("fee_cut", "batching")]
     for t in ("fee_cut", "batching", "null"):
         for name, (kind, w, b) in DESIGNS.items():
-            tasks.append(Task("design", t, kind, w, b, name))
+            sb = kind.startswith("switchback")
+            ri = kind == "switchback_city"
+            tasks.append(Task("design", t, kind, w, b, name, cr2=sb, ri=ri))
     main = set(DESIGNS.values())
     for kind in ("switchback", "switchback_city"):
         for w in WINDOWS:
@@ -250,17 +318,44 @@ def build_tasks() -> list[Task]:
                 if b < w and (kind, w, b) not in main:
                     tasks.append(Task("window", "fee_cut", kind, w, b))
     tasks += [Task("peeking", t) for t in ("null", "fee_cut")]
+    for param, values in SENSITIVITY.items():
+        for v in values:
+            if v != getattr(MarketConfig(), param):
+                tasks.append(Task("sens_truth", "fee_cut", name=param, override=((param, v),)))
+                tasks.append(Task("sens_design", "fee_cut", "customer", name=param, override=((param, v),)))
     return tasks
+
+
+def switchback_layouts() -> tuple[tuple[int, int], ...]:
+    """Every (window, burn-in) the switchback tasks use, for the slot-aligned ground truth."""
+    lay = {(w, b) for k, w, b in DESIGNS.values() if k.startswith("switchback")}
+    lay |= {(w, b) for w in WINDOWS for b in BURN_INS if b < w}
+    return tuple(sorted(lay))
 
 
 def run_task(task: Task, cfg: MarketConfig, spec: RunSpec):
     """Run one task; returns raw per-replication output (truth dicts, design rows, peeking stats)."""
+    cfg = replace(cfg, **dict(task.override))
     city = build_city(cfg)
     tr = TREATMENTS[task.treatment]
     if task.study == "truth":
-        return ground_truth(cfg, city, tr, spec)
+        return ground_truth(cfg, city, tr, spec, switchback_layouts())
     if task.study in ("design", "window"):
-        return run_design(cfg, city, tr, task.kind, spec, task.window, task.burn_in)
+        return run_design(
+            cfg,
+            city,
+            tr,
+            task.kind,
+            spec,
+            task.window,
+            task.burn_in,
+            cr2=task.cr2,
+            ri_draws=spec.ri_draws if task.ri else 0,
+        )
+    if task.study == "sens_truth":
+        return ground_truth(cfg, city, tr, replace(spec, n_reps_truth=spec.n_reps_sensitivity))
+    if task.study == "sens_design":
+        return run_design(cfg, city, tr, task.kind, spec, n_reps=spec.n_reps_sensitivity)
     if task.study == "peeking":
         return daily_stats(cfg, city, tr, spec)
     raise ValueError(task.study)
@@ -273,6 +368,13 @@ def _decisions(rows: DesignRows, plan) -> dict[str, float]:
 
 # --------------------------------------------------------------------------------------------
 # Study 1: bias and coverage of each design, decisions, and A/A false-positive rates
+
+
+def design_truth(truth: dict, task: Task) -> dict[str, float]:
+    """The estimand a design is scored against: switchbacks on their measured slots only."""
+    if task.kind.startswith("switchback"):
+        return truth["estimand_by_layout"][f"{task.window}_{task.burn_in}"]
+    return truth["estimand"]
 
 
 def study_bias(results: dict) -> tuple[dict, pd.DataFrame]:
@@ -296,7 +398,7 @@ def study_bias(results: dict) -> tuple[dict, pd.DataFrame]:
         if task.treatment == "null":
             summary["aa"][task.name] = summarize(rows, zero)
             continue
-        truth = summary["truth"][task.treatment]["estimand"]
+        truth = design_truth(summary["truth"][task.treatment], task)
         summary["designs"].setdefault(task.treatment, {})[task.name] = summarize(rows, truth)
         plan = PLANS[task.treatment]
         dec = summary["decisions"].setdefault(task.treatment, {"truth": decide_truth(truth, plan)})
@@ -308,7 +410,7 @@ def study_bias(results: dict) -> tuple[dict, pd.DataFrame]:
 # Study 2: switchback window length
 
 
-def study_windows(results: dict, truth: dict[str, float]) -> pd.DataFrame:
+def study_windows(results: dict, truth: dict) -> pd.DataFrame:
     """Bias-variance trade-off of the switchback window length, burn-in and scope (fee cut)."""
     recs = []
     for task, rows in results.items():
@@ -317,7 +419,7 @@ def study_windows(results: dict, truth: dict[str, float]) -> pd.DataFrame:
         )
         if task.study != "window" and not main_sb:
             continue
-        s = summarize(rows, truth, ("orders_lift", "eta_min", "late_pp"))
+        s = summarize(rows, design_truth(truth, task), ("orders_lift", "eta_min", "late_pp"))
         scope = "city-wide" if task.kind == "switchback_city" else "zone x time"
         for m, v in s.items():
             recs.append(
@@ -325,6 +427,48 @@ def study_windows(results: dict, truth: dict[str, float]) -> pd.DataFrame:
             )
     df = pd.DataFrame(recs)
     return df.sort_values(["metric", "scope", "window_min", "burn_in_min"]).reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------------------------
+# Sensitivity: how the customer A/B bias depends on the market parameters
+
+
+def study_sensitivity(results: dict) -> pd.DataFrame:
+    """Customer A/B bias on orders and ETA (fee cut) as courier headroom and ETA sensitivity vary.
+
+    The base value of each parameter reuses the main run (1,000 truth / 500 design replications);
+    the other values use ``RunSpec.n_reps_sensitivity`` replications each.
+    """
+    base = MarketConfig()
+    truths, ab = {}, {}
+    for task, res in results.items():
+        if task.study == "truth" and task.treatment == "fee_cut":
+            for param in SENSITIVITY:
+                truths[(param, getattr(base, param))] = res
+        elif task.study == "design" and task.treatment == "fee_cut" and task.kind == "customer":
+            for param in SENSITIVITY:
+                ab[(param, getattr(base, param))] = res
+        elif task.study == "sens_truth":
+            truths[task.override[0]] = res
+        elif task.study == "sens_design":
+            ab[task.override[0]] = res
+    recs = []
+    for key in sorted(truths):
+        t = truths[key]
+        s = summarize(ab[key], t["estimand"], ("orders_lift", "eta_min", "late_pp"))
+        rec = {
+            "parameter": key[0],
+            "value": key[1],
+            "truth_reps": t["n_reps"],
+            "design_reps": len(ab[key]),
+            "control_eta_min": t["control_level"]["eta_min"],
+            "control_courier_utilization_pct": t["control_level"]["courier_utilization_pct"],
+        }
+        for m, v in s.items():
+            for f in ("truth", "mean_estimate", "bias", "bias_mc_se", "relative_bias", "ci_coverage"):
+                rec[f"{m}_{f}"] = v[f]
+        recs.append(rec)
+    return pd.DataFrame(recs)
 
 
 # --------------------------------------------------------------------------------------------
@@ -345,7 +489,8 @@ def study_cuped(results: dict, bias_summary: dict) -> dict:
         rng = np.random.default_rng(0)
         idx = rng.integers(0, raw.size, (2000, raw.size))
         boot = adj[idx].var(1, ddof=1) / raw[idx].var(1, ddof=1)
-        df = 14.0 if task.kind == "zone" else float("inf")
+        df_raw = rows[0]["orders_lift"].df
+        df = rows[0]["orders_lift_cuped"].df
         entry = {
             "n_reps": int(raw.size),
             "variance_reduction": float(1 - var_ratio),
@@ -357,7 +502,7 @@ def study_cuped(results: dict, bias_summary: dict) -> dict:
             "mean_se_cuped": float(se_adj.mean()),
             "se_reduction": float(1 - se_adj.mean() / se_raw.mean()),
             "equivalent_sample_size_saving": float(1 - var_ratio),
-            "mde_80_raw": mde(float(se_raw.mean()), df=df),
+            "mde_80_raw": mde(float(se_raw.mean()), df=df_raw),
             "mde_80_cuped": mde(float(se_adj.mean()), df=df),
         }
         if task.treatment == "null":
