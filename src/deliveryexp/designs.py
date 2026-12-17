@@ -29,6 +29,8 @@ class Design:
     window_slots: int = 0  # switchback only
     burn_in_slots: int = 0  # switchback only
     city_wide: bool = False  # switchback only: all zones switch together
+    balanced: bool = False  # switchback only: half the windows of every day treated (see below)
+    pair_of_zone: np.ndarray | None = None  # matched-pair zone design only: (R, Z) pair ids
 
 
 def _two_period_maps(cfg: MarketConfig) -> tuple[np.ndarray, np.ndarray]:
@@ -80,6 +82,74 @@ def zone_randomized(cfg: MarketConfig, n_reps: int, rng: np.random.Generator) ->
     return Design("zone", assign, period, bucket, 2)
 
 
+def zone_matched_pairs(cfg: MarketConfig, n_reps: int, rng: np.random.Generator, size: np.ndarray) -> Design:
+    """Matched-pair cluster randomization: sort zones by ``size`` (R, Z), pair neighbours in that
+    order (largest two, next two, ...) and treat one zone of every pair by a coin flip.
+
+    ``size`` must be known before the test; the experiments use each zone's expected pre-period
+    orders (zone size x the sum of its customers' pre-period propensities).
+    """
+    period, bucket = _two_period_maps(cfg)
+    z = cfg.n_zones
+    if z % 2:
+        raise ValueError("matched pairs need an even number of zones")
+    order = np.argsort(-size, axis=1)  # (R, Z): zone ids from largest to smallest
+    rank = np.argsort(order, axis=1)  # position of each zone in that order
+    pair = rank // 2
+    flip = rng.random((n_reps, z // 2)) < 0.5  # True: the larger zone of the pair is treated
+    flip_of_zone = np.take_along_axis(flip, pair, axis=1)
+    treated = np.where(rank % 2 == 0, flip_of_zone, ~flip_of_zone)
+    assign = np.broadcast_to(treated[:, :, None, None], (n_reps, z, N_GROUPS, 1)).copy()
+    return Design("zone_paired", assign, period, bucket, 2, pair_of_zone=pair)
+
+
+def switchback_assignment(
+    rng: np.random.Generator,
+    n_draws: int,
+    n_zones: int,
+    n_days: int,
+    windows_per_day: int,
+    city_wide: bool,
+    balanced: bool,
+) -> np.ndarray:
+    """Draw switchback assignments, bool (n_draws, n_zones, n_days * windows_per_day).
+
+    * Bernoulli (``balanced=False``): every window (every zone-window unless ``city_wide``) is
+      treated independently with probability 1/2. With day fixed effects, a day whose windows all
+      got the same arm carries no information about the treatment.
+    * Day-level (``balanced=True``, one window a day): exactly half the days are treated.
+    * Balanced (``balanced=True``, city-wide only, even ``windows_per_day``): every day has exactly
+      half its windows treated, so every day is informative. Degenerate draws, where the arm is
+      collinear with the window of the day (e.g. the lunch window treated on all 14 days), are
+      excluded by construction: the day x window pattern is a cyclic base (day i treats windows
+      i, i + 1, ..., i + W/2 - 1 mod W) with its days and window labels randomly permuted, so each
+      window-of-day position is treated on (as close as possible to) half the days. For W = 2
+      windows a day and 14 days this is complete randomization of which 7 days get the first
+      window treated, uniform over all C(14, 7) = 3,432 such assignments.
+
+    Randomization inference re-draws from this same function, so it permutes under the scheme that
+    produced the data.
+    """
+    n_periods = n_days * windows_per_day
+    if not balanced:
+        if city_wide:
+            return np.repeat(rng.random((n_draws, 1, n_periods)) < 0.5, n_zones, axis=1)
+        return rng.random((n_draws, n_zones, n_periods)) < 0.5
+    if not city_wide or (windows_per_day % 2 and windows_per_day != 1):
+        raise ValueError(
+            "balanced assignment needs a city-wide switchback with 1 or an even number of windows"
+        )
+    if windows_per_day == 1:  # day-level switchback: exactly half the days treated
+        days = np.argsort(rng.random((n_draws, n_days)), axis=1) < n_days // 2
+        return np.repeat(days[:, None, :], n_zones, axis=1)
+    w = windows_per_day
+    base = ((np.arange(w)[None, :] - np.arange(n_days)[:, None]) % w) < w // 2  # (D, W)
+    day_perm = np.argsort(rng.random((n_draws, n_days)), axis=1)
+    win_perm = np.argsort(rng.random((n_draws, w)), axis=1)
+    pattern = base[day_perm[:, :, None], win_perm[:, None, :]]  # (n_draws, D, W)
+    return np.repeat(pattern.reshape(n_draws, 1, n_periods), n_zones, axis=1)
+
+
 def switchback(
     cfg: MarketConfig,
     n_reps: int,
@@ -87,12 +157,15 @@ def switchback(
     window_minutes: int,
     burn_in_minutes: int,
     city_wide: bool = False,
+    balanced: bool = False,
 ) -> Design:
     """Time-window switchback with a burn-in.
 
     Each (zone, window) of the experiment period is independently treated with probability 1/2;
     with ``city_wide=True`` each window is treated or not for all zones at once, which removes
-    spillover between neighbouring zones at the cost of far fewer independent units.
+    spillover between neighbouring zones at the cost of far fewer independent units. With
+    ``balanced=True`` (city-wide only) exactly half the windows of every day are treated; see
+    :func:`switchback_assignment`.
     Outcomes in the first ``burn_in_minutes`` of every window are not recorded, so the backlog and
     quoted ETA left over from the previous window are mostly excluded from the comparison.
 
@@ -115,13 +188,11 @@ def switchback(
     measured = (slot % w_slots) >= b_slots
     bucket = np.where(is_exp & measured, period, -1)
 
-    if city_wide:
-        treated = np.repeat(rng.random((n_reps, 1, n_periods)) < 0.5, cfg.n_zones, axis=1)
-    else:
-        treated = rng.random((n_reps, cfg.n_zones, n_periods)) < 0.5
+    treated = switchback_assignment(rng, n_reps, cfg.n_zones, cfg.days_exp, w_per_day, city_wide, balanced)
     assign = np.broadcast_to(treated[:, :, None, :], (n_reps, cfg.n_zones, N_GROUPS, n_periods)).copy()
-    name = f"switchback_{'city' if city_wide else 'zone'}_{window_minutes}m_burn{burn_in_minutes}"
-    return Design(name, assign, period, bucket, n_periods, w_slots, b_slots, city_wide)
+    scope = ("city_balanced" if balanced else "city") if city_wide else "zone"
+    name = f"switchback_{scope}_{window_minutes}m_burn{burn_in_minutes}"
+    return Design(name, assign, period, bucket, n_periods, w_slots, b_slots, city_wide, balanced)
 
 
 def customer_ab_daily(cfg: MarketConfig, n_reps: int) -> Design:

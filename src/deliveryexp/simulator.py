@@ -30,6 +30,8 @@ from scipy.special import expit, ndtr
 from .config import MarketConfig, Treatment
 
 N_GROUPS = 2  # customers in each zone are split in two halves; customer-level A/B uses this split
+# per-(rep, zone, group, bucket) outcome totals that the simulator records and the analysis reads
+FIELDS = ("orders", "completed", "late", "cancels", "eta_sum", "gmv", "contribution")
 
 
 @dataclass(frozen=True)
@@ -150,7 +152,7 @@ class SimOutput:
     rain: np.ndarray  # (R, D) rainy days
 
 
-def pool_capacity(load: np.ndarray, capacity: np.ndarray, nbhd: np.ndarray, share: float):
+def pool_capacity(load: np.ndarray, capacity: np.ndarray, nbhd: np.ndarray, share: float) -> np.ndarray:
     """Effective capacity after floaters move to where the load is.
 
     A share ``share`` of zone j's capacity is split across j's neighbourhood in proportion to
@@ -198,27 +200,26 @@ def simulate(
 
     logit0 = np.log(cfg.base_conversion / (1 - cfg.base_conversion))
     shape_g = (n_reps, n_zones, n_groups, n_buckets)
-    acc = {
-        k: np.zeros(shape_g)
-        for k in ("orders", "completed", "late", "cancels", "eta_sum", "gmv", "contribution")
-    }
+    acc = {k: np.zeros(shape_g) for k in FIELDS}
     served_acc = np.zeros((n_reps, n_zones, n_buckets))
     cap_acc = np.zeros((n_reps, n_zones, n_buckets))
     off = np.zeros((n_reps, n_zones, n_groups), dtype=bool)
+    active = treatment.active_slots(cfg)  # the change can be limited to some hours of the day
 
     for d in range(n_days):
         period_ix = 0 if d < cfg.days_pre else 1
         theta, basket = theta_sum[period_ix], basket_grp[period_ix]
         demand_scale = cfg.sessions_per_customer_day * day_demand[:, d, None, None] * zone_day[:, :, d, None]
         base_eta = city.prep[None, :] + city.travel[None, :] * slow[:, d, None]
-        # restaurants and couriers start each day with no queue
+        # restaurants and couriers start each day with no queue: backlog, quoted ETA and
+        # utilization reset every morning, so carryover cannot cross a night (see README)
         backlog = np.zeros((n_reps, n_zones))
         eta_prev = base_eta.copy()
         util_prev = np.zeros((n_reps, n_zones))
         for s in range(s_per_day):
             t = d * s_per_day + s
             p = period_of_step[t]
-            on = assign[..., p] if p >= 0 else off
+            on = assign[..., p] if p >= 0 and active[s] else off
             fee = cfg.base_fee + treatment.fee_delta * on
             if treatment.batching:
                 batch_share = treatment.batch_max_share * util_prev[..., None] * on
@@ -229,7 +230,7 @@ def simulate(
             conv = expit(
                 logit0
                 - cfg.beta_fee_per_1000 * (fee - cfg.base_fee) / 1000
-                - cfg.beta_eta_per_10min * (quote - 30.0) / 10
+                - cfg.beta_eta_per_10min * (quote - cfg.reference_eta_minutes) / 10
             )
             lam = theta * city.demand_curve[s] * demand_scale * conv
             orders = rng.poisson(lam)

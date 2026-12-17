@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import report
+from . import report, tables
 from .config import MarketConfig
 from .decision import PLANS, decide
 from .experiments import (
@@ -31,12 +31,13 @@ from .experiments import (
     study_cuped,
     study_peeking,
     study_sensitivity,
+    study_window_diagnostic,
     study_windows,
 )
 from .simulator import build_city
 
 
-def _json(obj, path: Path) -> None:
+def _json(obj: object, path: Path) -> None:
     def default(o):
         if isinstance(o, np.generic):
             return o.item()
@@ -48,6 +49,7 @@ def _json(obj, path: Path) -> None:
 
 
 def _flat_comparison(summary: dict) -> list[dict]:
+    """design_comparison.json flattened to one record per (treatment, design, metric)."""
     recs = []
     for tr, designs in summary["designs"].items():
         for d, metrics in designs.items():
@@ -60,9 +62,12 @@ def _flat_comparison(summary: dict) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command-line entry point: ``all`` simulates and analyzes, ``charts`` redraws from results."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
-        "what", choices=["all", "charts"], help="all: simulate + analyze; charts: redraw from results"
+        "what",
+        choices=["all", "charts"],
+        help="all: simulate + analyze; charts: redraw charts, memo and headline from saved results",
     )
     ap.add_argument("--out", default="results")
     ap.add_argument("--reps", type=int, default=500, help="replications per design")
@@ -82,13 +87,13 @@ def main(argv: list[str] | None = None) -> None:
         t0 = time.time()
         cfg = MarketConfig()
         spec = RunSpec(
-            args.reps,
-            args.truth_reps,
-            args.peeking_reps,
-            100,
-            args.seed,
-            args.sensitivity_reps,
-            args.ri_draws,
+            n_reps=args.reps,
+            n_reps_truth=args.truth_reps,
+            n_reps_peeking=args.peeking_reps,
+            chunk=100,
+            base_seed=args.seed,
+            n_reps_sensitivity=args.sensitivity_reps,
+            ri_draws=args.ri_draws,
         )
         tasks = build_tasks()
         print(f"{len(tasks)} tasks on {args.workers} workers")
@@ -115,6 +120,10 @@ def main(argv: list[str] | None = None) -> None:
         study_windows(results, summary["truth"]["fee_cut"]).to_csv(
             out / "switchback_windows.csv", index=False, float_format="%.6g"
         )
+        _json(
+            study_window_diagnostic(results, summary["truth"]["fee_cut"]),
+            out / "switchback_window_diagnostic.json",
+        )
         _json(study_cuped(results, summary), out / "cuped.json")
         _json(study_peeking(results, cfg), out / "peeking.json")
 
@@ -122,18 +131,16 @@ def main(argv: list[str] | None = None) -> None:
         for t, rows in results.items():
             if t.study == "design" and t.treatment in PLANS:
                 r0 = rows[0]
-                ests = {k: v for k, v in r0.items() if k != "srm_p"}
-                entry = {k: v.to_dict() for k, v in ests.items()}
-                entry["srm_p"] = r0["srm_p"]
-                entry["decision"], entry["reasons"] = decide(ests, PLANS[t.treatment], r0["srm_p"])
+                entry = {k: v.to_dict() for k, v in r0.estimates.items()}
+                entry["srm_p"] = r0.srm_p
+                entry["decision"], entry["reasons"] = decide(r0.estimates, PLANS[t.treatment], r0.srm_p)
                 memo_rows[(t.treatment, t.name)] = entry
         _json({f"{k[0]}/{k[1]}": v for k, v in memo_rows.items()}, out / "memo_replication0.json")
-        report.write_memo(out, memo_rows)
 
         city = build_city(cfg)
         elapsed = time.time() - t0
         info = {
-            "command": "python -m deliveryexp.run all " + " ".join(sys.argv[2:]),
+            "command": " ".join(["python -m deliveryexp.run all", *sys.argv[2:]]),
             "base_seed": args.seed,
             "replications_per_design": args.reps,
             "replications_ground_truth": args.truth_reps,
@@ -152,7 +159,7 @@ def main(argv: list[str] | None = None) -> None:
             "libraries": {p: version(p) for p in ("numpy", "scipy", "pandas", "matplotlib")},
             "market_config": asdict(cfg),
             "city": {
-                "zones": 16,
+                "zones": cfg.n_zones,
                 "customers": cfg.customers_per_zone * cfg.n_zones,
                 "peak_couriers_total": float(city.couriers.max(1).sum()),
                 "zone_size_multiplier": city.zone_size.round(3).tolist(),
@@ -166,6 +173,8 @@ def main(argv: list[str] | None = None) -> None:
     report.chart_peeking(out)
     report.chart_cuped(out)
     report.chart_sensitivity(out)
+    report.write_memo(out)
+    tables.write_headline(out)
     print(f"results in {out}/")
 
 

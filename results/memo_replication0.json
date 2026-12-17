@@ -16,6 +16,14 @@
       "p_value": 1.5606452408201853e-06,
       "df": Infinity
     },
+    "contribution_lift": {
+      "estimate": -0.4834693135577045,
+      "se": 0.014524094270044682,
+      "ci_low": -0.5119360152350566,
+      "ci_high": -0.45500261188035235,
+      "p_value": 5.87589291485949e-243,
+      "df": Infinity
+    },
     "orders_lift_cuped": {
       "estimate": 0.12329842715800332,
       "se": 0.01668460213160271,
@@ -80,6 +88,14 @@
       "p_value": 0.47935413018066825,
       "df": 14.0
     },
+    "contribution_lift": {
+      "estimate": -0.5210715039886039,
+      "se": 0.03350795372450854,
+      "ci_low": -0.5929389170762956,
+      "ci_high": -0.4492040909009122,
+      "p_value": 3.1557314240163894e-10,
+      "df": 14.0
+    },
     "orders_lift_cuped": {
       "estimate": 0.09869096663435117,
       "se": 0.035969560063680045,
@@ -125,7 +141,73 @@
     "reasons": [
       "primary Orders: flat",
       "guardrail Late-delivery rate cannot rule out harm above 2 pp",
-      "guardrail Delivery time (ETA) cannot rule out harm above 2 min",
+      "guardrail Delivery time cannot rule out harm above 2 min",
+      "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
+    ]
+  },
+  "fee_cut/zone_paired": {
+    "orders_lift": {
+      "estimate": 0.11185372836206942,
+      "se": 0.013894794877694593,
+      "ci_low": 0.07785439010660997,
+      "ci_high": 0.14585306661752886,
+      "p_value": 0.00019654100740004523,
+      "df": 6.0
+    },
+    "gmv_lift": {
+      "estimate": 0.09671289916083298,
+      "se": 0.014138880293559626,
+      "ci_low": 0.06211630540860173,
+      "ci_high": 0.1313094929130642,
+      "p_value": 0.00047987412630429974,
+      "df": 6.0
+    },
+    "contribution_lift": {
+      "estimate": -0.5035314296197055,
+      "se": 0.019769480765463667,
+      "ci_low": -0.5519056063957013,
+      "ci_high": -0.4551572528437098,
+      "p_value": 2.413343703813528e-07,
+      "df": 6.0
+    },
+    "eta_min": {
+      "estimate": 5.183910182244134,
+      "se": 3.514779543358189,
+      "ci_low": -3.416445536560955,
+      "ci_high": 13.784265901049222,
+      "p_value": 0.1906879350404922,
+      "df": 6.0
+    },
+    "late_pp": {
+      "estimate": 10.532938220812992,
+      "se": 5.9566370541872455,
+      "ci_low": -4.042427580047093,
+      "ci_high": 25.108304021673078,
+      "p_value": 0.12742883173269007,
+      "df": 6.0
+    },
+    "cancel_pp": {
+      "estimate": 1.2000360729446462,
+      "se": 0.579713103258649,
+      "ci_low": -0.21847078968297473,
+      "ci_high": 2.6185429355722674,
+      "p_value": 0.08388144685864901,
+      "df": 6.0
+    },
+    "contribution_per_order": {
+      "estimate": -1006.9645873437265,
+      "se": 42.76437644538677,
+      "ci_low": -1111.6052468747687,
+      "ci_high": -902.3239278126845,
+      "p_value": 3.849810220658305e-07,
+      "df": 6.0
+    },
+    "srm_p": 1.0,
+    "decision": "DON'T SHIP",
+    "reasons": [
+      "primary Orders: win",
+      "guardrail Late-delivery rate cannot rule out harm above 2 pp",
+      "guardrail Delivery time cannot rule out harm above 2 min",
       "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
     ]
   },
@@ -144,6 +226,14 @@
       "ci_low": 0.0448163174554867,
       "ci_high": 0.09332393164121977,
       "p_value": 5.902146615850901e-08,
+      "df": 223.0
+    },
+    "contribution_lift": {
+      "estimate": -0.5159766966779724,
+      "se": 0.012072968852012502,
+      "ci_low": -0.5397684009300825,
+      "ci_high": -0.4921849924258623,
+      "p_value": 2.1782195144730243e-109,
       "df": 223.0
     },
     "eta_min": {
@@ -194,6 +284,14 @@
       "p_value": 6.83938234491012e-08,
       "df": 223.0
     },
+    "contribution_lift_cr2": {
+      "estimate": -0.5159766966779724,
+      "se": 0.012103914556768597,
+      "ci_low": -0.5398293843604595,
+      "ci_high": -0.4921240089954853,
+      "p_value": 3.6233419564134815e-109,
+      "df": 223.0
+    },
     "eta_min_cr2": {
       "estimate": 1.4563778601332942,
       "se": 0.2893205775096133,
@@ -231,7 +329,7 @@
     "reasons": [
       "primary Orders: win",
       "guardrail Late-delivery rate cannot rule out harm above 2 pp",
-      "guardrail Delivery time (ETA) cannot rule out harm above 2 min",
+      "guardrail Delivery time cannot rule out harm above 2 min",
       "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
     ]
   },
@@ -250,6 +348,14 @@
       "ci_low": 0.0446262437949793,
       "ci_high": 0.10364331781887597,
       "p_value": 0.00011556963606646662,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": -0.5124991855260002,
+      "se": 0.020395401118569446,
+      "ci_low": -0.5565607708385437,
+      "ci_high": -0.4684376002134566,
+      "p_value": 2.0963630065857074e-12,
       "df": 13.0
     },
     "eta_min": {
@@ -300,6 +406,14 @@
       "p_value": 0.0001163848364858256,
       "df": 13.0
     },
+    "contribution_lift_cr2": {
+      "estimate": -0.5124991855260002,
+      "se": 0.02055646638369942,
+      "ci_low": -0.5569087311889754,
+      "ci_high": -0.46808963986302493,
+      "p_value": 2.3175784740992127e-12,
+      "df": 13.0
+    },
     "eta_min_cr2": {
       "estimate": 4.029210054860556,
       "se": 2.315891071619152,
@@ -348,6 +462,14 @@
       "p_value": 0.003996003996003996,
       "df": Infinity
     },
+    "contribution_lift_ri": {
+      "estimate": -0.5124991855260002,
+      "se": 0.020395401118569446,
+      "ci_low": -0.5727462800638723,
+      "ci_high": -0.452252090988128,
+      "p_value": 0.001998001998001998,
+      "df": Infinity
+    },
     "eta_min_ri": {
       "estimate": 4.029210054860556,
       "se": 2.3295470305367227,
@@ -385,7 +507,185 @@
     "reasons": [
       "primary Orders: win",
       "guardrail Late-delivery rate cannot rule out harm above 2 pp",
-      "guardrail Delivery time (ETA) cannot rule out harm above 2 min",
+      "guardrail Delivery time cannot rule out harm above 2 min",
+      "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
+    ]
+  },
+  "fee_cut/switchback_city_balanced": {
+    "orders_lift": {
+      "estimate": 0.08592292521720594,
+      "se": 0.010161898158972088,
+      "ci_low": 0.0639694789443957,
+      "ci_high": 0.10787637149001619,
+      "p_value": 1.2134991175148452e-06,
+      "df": 13.0
+    },
+    "gmv_lift": {
+      "estimate": 0.07971478324546102,
+      "se": 0.011339721278533553,
+      "ci_low": 0.055216804822292964,
+      "ci_high": 0.10421276166862908,
+      "p_value": 8.936582420625124e-06,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": -0.5082137381495174,
+      "se": 0.013334549893176208,
+      "ci_low": -0.5370212817867746,
+      "ci_high": -0.4794061945122603,
+      "p_value": 9.997610162018815e-15,
+      "df": 13.0
+    },
+    "eta_min": {
+      "estimate": 2.856456962403101,
+      "se": 1.1791864488918204,
+      "ci_low": 0.30897951809154867,
+      "ci_high": 5.403934406714653,
+      "p_value": 0.030766586490768185,
+      "df": 13.0
+    },
+    "late_pp": {
+      "estimate": 6.3444160992657705,
+      "se": 2.3999847420197633,
+      "ci_low": 1.1595642866173357,
+      "ci_high": 11.529267911914205,
+      "p_value": 0.020259792245419482,
+      "df": 13.0
+    },
+    "cancel_pp": {
+      "estimate": 0.5604175689825769,
+      "se": 0.3398760221824704,
+      "ci_low": -0.17383993642368456,
+      "ci_high": 1.2946750743888384,
+      "p_value": 0.123112835062739,
+      "df": 13.0
+    },
+    "contribution_per_order": {
+      "estimate": -999.7749690245724,
+      "se": 17.940615506904177,
+      "ci_low": -1038.5333124433384,
+      "ci_high": -961.0166256058063,
+      "p_value": 7.368958498053118e-17,
+      "df": 13.0
+    },
+    "orders_lift_cr2": {
+      "estimate": 0.08592292521720594,
+      "se": 0.010030328490251515,
+      "ci_low": 0.06425371793284082,
+      "ci_high": 0.10759213250157107,
+      "p_value": 1.0493669922795626e-06,
+      "df": 13.0
+    },
+    "gmv_lift_cr2": {
+      "estimate": 0.07971478324546102,
+      "se": 0.011192901919722812,
+      "ci_low": 0.05553398876322965,
+      "ci_high": 0.1038955777276924,
+      "p_value": 7.794324886094115e-06,
+      "df": 13.0
+    },
+    "contribution_lift_cr2": {
+      "estimate": -0.5082137381495174,
+      "se": 0.013161902786844575,
+      "ci_low": -0.5366483003896267,
+      "ci_high": -0.47977917590940816,
+      "p_value": 8.451264695495203e-15,
+      "df": 13.0
+    },
+    "eta_min_cr2": {
+      "estimate": 2.856456962403101,
+      "se": 1.1639191072974238,
+      "ci_low": 0.341962604339594,
+      "ci_high": 5.370951320466608,
+      "p_value": 0.028984859683962638,
+      "df": 13.0
+    },
+    "late_pp_cr2": {
+      "estimate": 6.3444160992657705,
+      "se": 2.3689112956515572,
+      "ci_low": 1.226694386199486,
+      "ci_high": 11.462137812332056,
+      "p_value": 0.01896583343871496,
+      "df": 13.0
+    },
+    "cancel_pp_cr2": {
+      "estimate": 0.5604175689825769,
+      "se": 0.33547552781172796,
+      "ci_low": -0.1643332463121916,
+      "ci_high": 1.2851683842773454,
+      "p_value": 0.11870331700734493,
+      "df": 13.0
+    },
+    "contribution_per_order_cr2": {
+      "estimate": -999.7749690245724,
+      "se": 17.708332049428016,
+      "ci_low": -1038.0314945423922,
+      "ci_high": -961.5184435067526,
+      "p_value": 6.224619930526054e-17,
+      "df": 13.0
+    },
+    "orders_lift_ri": {
+      "estimate": 0.08592292521720594,
+      "se": 0.010161898158972088,
+      "ci_low": 0.06412359845923252,
+      "ci_high": 0.10772225197517937,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "gmv_lift_ri": {
+      "estimate": 0.07971478324546102,
+      "se": 0.011339721278533553,
+      "ci_low": 0.05470760324593994,
+      "ci_high": 0.1047219632449821,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "contribution_lift_ri": {
+      "estimate": -0.5082137381495174,
+      "se": 0.013334549893176208,
+      "ci_low": -0.5314435247431767,
+      "ci_high": -0.48498395155585816,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "eta_min_ri": {
+      "estimate": 2.856456962403101,
+      "se": 1.1791864488918204,
+      "ci_low": 0.7574628952512334,
+      "ci_high": 4.955451029554968,
+      "p_value": 0.004995004995004995,
+      "df": Infinity
+    },
+    "late_pp_ri": {
+      "estimate": 6.3444160992657705,
+      "se": 2.3999847420197633,
+      "ci_low": 1.7172347985017629,
+      "ci_high": 10.97159740002978,
+      "p_value": 0.005994005994005994,
+      "df": Infinity
+    },
+    "cancel_pp_ri": {
+      "estimate": 0.5604175689825769,
+      "se": 0.3398760221824704,
+      "ci_low": -0.1371504341358052,
+      "ci_high": 1.257985572100959,
+      "p_value": 0.11488511488511488,
+      "df": Infinity
+    },
+    "contribution_per_order_ri": {
+      "estimate": -999.7749690245724,
+      "se": 17.940615506904177,
+      "ci_low": -1031.4105559984034,
+      "ci_high": -968.1393820507413,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "srm_p": 1.0,
+    "decision": "DON'T SHIP",
+    "reasons": [
+      "primary Orders: win",
+      "guardrail Late-delivery rate cannot rule out harm above 2 pp",
+      "guardrail Delivery time cannot rule out harm above 2 min",
       "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
     ]
   },
@@ -404,6 +704,14 @@
       "ci_low": -0.04554728037993008,
       "ci_high": 0.04061617492979522,
       "p_value": 0.9106901402965155,
+      "df": Infinity
+    },
+    "contribution_lift": {
+      "estimate": 0.2109865321734663,
+      "se": 0.027351199868526587,
+      "ci_low": 0.15737916549719752,
+      "ci_high": 0.26459389884973505,
+      "p_value": 1.2195627059493103e-14,
       "df": Infinity
     },
     "orders_lift_cuped": {
@@ -449,7 +757,7 @@
     "srm_p": 1.0,
     "decision": "DON'T SHIP",
     "reasons": [
-      "primary Delivery time (ETA): loss",
+      "primary Delivery time: loss",
       "guardrail Orders cannot rule out harm above 1 %",
       "guardrail Late-delivery rate cannot rule out harm above 2 pp"
     ]
@@ -469,6 +777,14 @@
       "ci_low": -0.10287122192218544,
       "ci_high": 0.07347888693191405,
       "p_value": 0.7260697265261636,
+      "df": 14.0
+    },
+    "contribution_lift": {
+      "estimate": 0.19954382785726832,
+      "se": 0.046139200793900666,
+      "ci_low": 0.1005850842033436,
+      "ci_high": 0.298502571511193,
+      "p_value": 0.0006991712572744403,
       "df": 14.0
     },
     "orders_lift_cuped": {
@@ -514,8 +830,72 @@
     "srm_p": 1.0,
     "decision": "DON'T SHIP",
     "reasons": [
-      "primary Delivery time (ETA): flat",
+      "primary Delivery time: flat",
       "guardrail Orders cannot rule out harm above 1 %",
+      "guardrail Late-delivery rate cannot rule out harm above 2 pp"
+    ]
+  },
+  "batching/zone_paired": {
+    "orders_lift": {
+      "estimate": 0.049847102669130304,
+      "se": 0.021246129721572013,
+      "ci_low": -0.0021403039375478203,
+      "ci_high": 0.10183450927580842,
+      "p_value": 0.05735770361921411,
+      "df": 6.0
+    },
+    "gmv_lift": {
+      "estimate": 0.04798627102198885,
+      "se": 0.019524651035693265,
+      "ci_low": 0.00021117101328092108,
+      "ci_high": 0.09576137103069679,
+      "p_value": 0.049271180630109865,
+      "df": 6.0
+    },
+    "contribution_lift": {
+      "estimate": 0.27752751296730044,
+      "se": 0.025958713028088803,
+      "ci_low": 0.2140088304183984,
+      "ci_high": 0.34104619551620247,
+      "p_value": 3.951873355808352e-05,
+      "df": 6.0
+    },
+    "eta_min": {
+      "estimate": 0.11819464238899258,
+      "se": 1.724066945116979,
+      "ci_low": -4.100445197785063,
+      "ci_high": 4.336834482563048,
+      "p_value": 0.9475708685239203,
+      "df": 6.0
+    },
+    "late_pp": {
+      "estimate": -0.11072325336066169,
+      "se": 3.84757144426176,
+      "ci_low": -9.525391418451765,
+      "ci_high": 9.30394491173044,
+      "p_value": 0.9779754082923108,
+      "df": 6.0
+    },
+    "cancel_pp": {
+      "estimate": 0.12957536655748073,
+      "se": 0.2614755548186137,
+      "ci_low": -0.5102322673128936,
+      "ci_high": 0.769383000427855,
+      "p_value": 0.6378335393074295,
+      "df": 6.0
+    },
+    "contribution_per_order": {
+      "estimate": 404.6233771558532,
+      "se": 37.85602950523823,
+      "ci_low": 311.99300992219173,
+      "ci_high": 497.2537443895146,
+      "p_value": 3.957462681650599e-05,
+      "df": 6.0
+    },
+    "srm_p": 1.0,
+    "decision": "DON'T SHIP",
+    "reasons": [
+      "primary Delivery time: flat",
       "guardrail Late-delivery rate cannot rule out harm above 2 pp"
     ]
   },
@@ -534,6 +914,14 @@
       "ci_low": -0.01878881053345454,
       "ci_high": 0.026029798148305014,
       "p_value": 0.7504918323907606,
+      "df": 223.0
+    },
+    "contribution_lift": {
+      "estimate": 0.21927581429644158,
+      "se": 0.014040918966546906,
+      "ci_low": 0.19160595151664636,
+      "ci_high": 0.2469456770762368,
+      "p_value": 1.21714191676986e-37,
       "df": 223.0
     },
     "eta_min": {
@@ -584,6 +972,14 @@
       "p_value": 0.7507240323840166,
       "df": 223.0
     },
+    "contribution_lift_cr2": {
+      "estimate": 0.21927581429644158,
+      "se": 0.014058489321999927,
+      "ci_low": 0.1915713263382278,
+      "ci_high": 0.24698030225465537,
+      "p_value": 1.4087246732836137e-37,
+      "df": 223.0
+    },
     "eta_min_cr2": {
       "estimate": -0.5070323055656516,
       "se": 0.23119519894231608,
@@ -619,7 +1015,7 @@
     "srm_p": 0.31731050786291115,
     "decision": "DON'T SHIP",
     "reasons": [
-      "primary Delivery time (ETA): win",
+      "primary Delivery time: win",
       "guardrail Orders cannot rule out harm above 1 %"
     ]
   },
@@ -638,6 +1034,14 @@
       "ci_low": -0.049645022713986194,
       "ci_high": 0.055381574850977104,
       "p_value": 0.9078719233232372,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": 0.22475286563260907,
+      "se": 0.054515217328321736,
+      "ci_low": 0.10697989881624556,
+      "ci_high": 0.3425258324489726,
+      "p_value": 0.0012008723891041176,
       "df": 13.0
     },
     "eta_min": {
@@ -688,6 +1092,14 @@
       "p_value": 0.9191674538838253,
       "df": 13.0
     },
+    "contribution_lift_cr2": {
+      "estimate": 0.22475286563260907,
+      "se": 0.06330145624628997,
+      "ci_low": 0.08799838364967344,
+      "ci_high": 0.3615073476155447,
+      "p_value": 0.003552896196231339,
+      "df": 13.0
+    },
     "eta_min_cr2": {
       "estimate": -4.817708873342788,
       "se": 2.2854088920439724,
@@ -736,6 +1148,14 @@
       "p_value": 0.922077922077922,
       "df": Infinity
     },
+    "contribution_lift_ri": {
+      "estimate": 0.22475286563260907,
+      "se": 0.054515217328321736,
+      "ci_low": 0.09729851751455948,
+      "ci_high": 0.35220721375065867,
+      "p_value": 0.008991008991008992,
+      "df": Infinity
+    },
     "eta_min_ri": {
       "estimate": -4.817708873342788,
       "se": 1.9434415185660925,
@@ -771,8 +1191,383 @@
     "srm_p": 0.4496917979688908,
     "decision": "DON'T SHIP",
     "reasons": [
-      "primary Delivery time (ETA): win",
+      "primary Delivery time: win",
       "guardrail Orders cannot rule out harm above 1 %"
+    ]
+  },
+  "batching/switchback_city_balanced": {
+    "orders_lift": {
+      "estimate": 0.029977653022292466,
+      "se": 0.01589837280010718,
+      "ci_low": -0.004368693263819667,
+      "ci_high": 0.0643239993084046,
+      "p_value": 0.08189535924599958,
+      "df": 13.0
+    },
+    "gmv_lift": {
+      "estimate": 0.033433420669071685,
+      "se": 0.014506533839515239,
+      "ci_low": 0.0020939596482661346,
+      "ci_high": 0.06477288168987724,
+      "p_value": 0.03832205501619565,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": 0.2617892720883019,
+      "se": 0.0286250455776513,
+      "ci_low": 0.19994862083252518,
+      "ci_high": 0.3236299233440786,
+      "p_value": 5.020184231810937e-07,
+      "df": 13.0
+    },
+    "eta_min": {
+      "estimate": -1.1932508121759682,
+      "se": 0.7022776822718225,
+      "ci_low": -2.7104295050893485,
+      "ci_high": 0.32392788073741197,
+      "p_value": 0.11308576218246892,
+      "df": 13.0
+    },
+    "late_pp": {
+      "estimate": -4.47168078105663,
+      "se": 2.041103197749452,
+      "ci_low": -8.881216154080521,
+      "ci_high": -0.06214540803273927,
+      "p_value": 0.04728807735847547,
+      "df": 13.0
+    },
+    "cancel_pp": {
+      "estimate": -0.3149015683178217,
+      "se": 0.2809848398622934,
+      "ci_low": -0.9219324092975371,
+      "ci_high": 0.2921292726618937,
+      "p_value": 0.2826895897264075,
+      "df": 13.0
+    },
+    "contribution_per_order": {
+      "estimate": 409.6995431037976,
+      "se": 25.275426693409965,
+      "ci_low": 355.09530349663174,
+      "ci_high": 464.3037827109635,
+      "p_value": 5.284744422213554e-10,
+      "df": 13.0
+    },
+    "orders_lift_cr2": {
+      "estimate": 0.029977653022292466,
+      "se": 0.015692530977075382,
+      "ci_low": -0.0039239990411526135,
+      "ci_high": 0.06387930508573755,
+      "p_value": 0.07840115135945351,
+      "df": 13.0
+    },
+    "gmv_lift_cr2": {
+      "estimate": 0.033433420669071685,
+      "se": 0.014318712644922408,
+      "ci_low": 0.0024997226700838836,
+      "ci_high": 0.06436711866805948,
+      "p_value": 0.03622785187361409,
+      "df": 13.0
+    },
+    "contribution_lift_cr2": {
+      "estimate": 0.2617892720883019,
+      "se": 0.02825442704705347,
+      "ci_low": 0.20074929348953302,
+      "ci_high": 0.32282925068707075,
+      "p_value": 4.328012340606857e-07,
+      "df": 13.0
+    },
+    "eta_min_cr2": {
+      "estimate": -1.1932508121759682,
+      "se": 0.6931850461756047,
+      "ci_low": -2.6907860590624573,
+      "ci_high": 0.3042844347105209,
+      "p_value": 0.10887146460010401,
+      "df": 13.0
+    },
+    "late_pp_cr2": {
+      "estimate": -4.47168078105663,
+      "se": 2.0146763169294255,
+      "ci_low": -8.824124349068857,
+      "ci_high": -0.1192372130444026,
+      "p_value": 0.0448556915049673,
+      "df": 13.0
+    },
+    "cancel_pp_cr2": {
+      "estimate": -0.3149015683178217,
+      "se": 0.27734683033711965,
+      "ci_low": -0.9140729675474386,
+      "ci_high": 0.28426983091179525,
+      "p_value": 0.2767050451961401,
+      "df": 13.0
+    },
+    "contribution_per_order_cr2": {
+      "estimate": 409.6995431037976,
+      "se": 24.948176856342165,
+      "ci_low": 355.8022837874656,
+      "ci_high": 463.5968024201296,
+      "p_value": 4.4941435150498083e-10,
+      "df": 13.0
+    },
+    "orders_lift_ri": {
+      "estimate": 0.029977653022292466,
+      "se": 0.01589837280010718,
+      "ci_low": -0.0022105878686229027,
+      "ci_high": 0.062165893913207836,
+      "p_value": 0.08291708291708291,
+      "df": Infinity
+    },
+    "gmv_lift_ri": {
+      "estimate": 0.033433420669071685,
+      "se": 0.014506533839515239,
+      "ci_low": 0.002142744892932917,
+      "ci_high": 0.06472409644521046,
+      "p_value": 0.03296703296703297,
+      "df": Infinity
+    },
+    "contribution_lift_ri": {
+      "estimate": 0.2617892720883019,
+      "se": 0.0286250455776513,
+      "ci_low": 0.20298925708198204,
+      "ci_high": 0.32058928709462176,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "eta_min_ri": {
+      "estimate": -1.1932508121759682,
+      "se": 0.7022776822718225,
+      "ci_low": -2.547443318130073,
+      "ci_high": 0.1609416937781365,
+      "p_value": 0.09290709290709291,
+      "df": Infinity
+    },
+    "late_pp_ri": {
+      "estimate": -4.47168078105663,
+      "se": 2.041103197749452,
+      "ci_low": -8.652238998183437,
+      "ci_high": -0.2911225639298234,
+      "p_value": 0.03696303696303696,
+      "df": Infinity
+    },
+    "cancel_pp_ri": {
+      "estimate": -0.3149015683178217,
+      "se": 0.2809848398622934,
+      "ci_low": -0.9392372029822272,
+      "ci_high": 0.3094340663465839,
+      "p_value": 0.2857142857142857,
+      "df": Infinity
+    },
+    "contribution_per_order_ri": {
+      "estimate": 409.6995431037976,
+      "se": 25.275426693409965,
+      "ci_low": 361.3313363555544,
+      "ci_high": 458.06774985204083,
+      "p_value": 0.000999000999000999,
+      "df": Infinity
+    },
+    "srm_p": 1.0,
+    "decision": "NO DECISION",
+    "reasons": [
+      "primary Delivery time: flat"
+    ]
+  },
+  "fee_cut_offpeak/customer": {
+    "orders_lift": {
+      "estimate": -0.023764302589521336,
+      "se": 0.02013949262050243,
+      "ci_low": -0.06323698279261629,
+      "ci_high": 0.015708377613573618,
+      "p_value": 0.23800611391351434,
+      "df": Infinity
+    },
+    "gmv_lift": {
+      "estimate": -0.028529086850149987,
+      "se": 0.021391054239041134,
+      "ci_low": -0.07045478275001346,
+      "ci_high": 0.013396609049713487,
+      "p_value": 0.18230468066355687,
+      "df": Infinity
+    },
+    "contribution_lift": {
+      "estimate": -0.07689930074753981,
+      "se": 0.021291448038902355,
+      "ci_low": -0.1186297720824944,
+      "ci_high": -0.035168829412585235,
+      "p_value": 0.00030414246988217096,
+      "df": Infinity
+    },
+    "orders_lift_cuped": {
+      "estimate": -0.008953503746602864,
+      "se": 0.014630666238870119,
+      "ci_low": -0.037629082644614384,
+      "ci_high": 0.01972207515140866,
+      "p_value": 0.5405587401523102,
+      "df": Infinity
+    },
+    "eta_min": {
+      "estimate": 0.038438225310493124,
+      "se": 0.19402803502077617,
+      "ci_low": -0.34184973532130447,
+      "ci_high": 0.4187261859422907,
+      "p_value": 0.8429616974602281,
+      "df": Infinity
+    },
+    "late_pp": {
+      "estimate": 0.4411044631548233,
+      "se": 0.5158093488465025,
+      "ci_low": -0.5698632834733784,
+      "ci_high": 1.452072209783025,
+      "p_value": 0.39245727535581565,
+      "df": Infinity
+    },
+    "cancel_pp": {
+      "estimate": 0.07318512091012315,
+      "se": 0.17034459936278734,
+      "ci_low": -0.2606841588018447,
+      "ci_high": 0.407054400622091,
+      "p_value": 0.6674649358616787,
+      "df": Infinity
+    },
+    "contribution_per_order": {
+      "estimate": -98.37512634360974,
+      "se": 20.207316410225506,
+      "ci_low": -137.98073873185695,
+      "ci_high": -58.769513955362534,
+      "p_value": 1.1256665014896136e-06,
+      "df": Infinity
+    },
+    "srm_p": 1.0,
+    "decision": "NO DECISION",
+    "reasons": [
+      "primary Orders: flat"
+    ]
+  },
+  "fee_cut_offpeak/switchback_city_balanced": {
+    "orders_lift": {
+      "estimate": 0.018730886850152898,
+      "se": 0.011246109476761405,
+      "ci_low": -0.005564855570591602,
+      "ci_high": 0.0430266292708974,
+      "p_value": 0.11970480790505947,
+      "df": 13.0
+    },
+    "gmv_lift": {
+      "estimate": 0.023244920467704225,
+      "se": 0.012024074915151542,
+      "ci_low": -0.002731514101949665,
+      "ci_high": 0.04922135503735811,
+      "p_value": 0.07528943704999216,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": -0.03337859319204172,
+      "se": 0.012547911146238735,
+      "ci_low": -0.06048670713645598,
+      "ci_high": -0.006270479247627463,
+      "p_value": 0.019631146843514552,
+      "df": 13.0
+    },
+    "eta_min": {
+      "estimate": -1.24751556056421,
+      "se": 0.8694326262061203,
+      "ci_low": -3.1258105551260424,
+      "ci_high": 0.6307794339976223,
+      "p_value": 0.17494505492808157,
+      "df": 13.0
+    },
+    "late_pp": {
+      "estimate": -3.862999646732029,
+      "se": 2.4554985680971932,
+      "ci_low": -9.167781789238472,
+      "ci_high": 1.4417824957744125,
+      "p_value": 0.13968472289164915,
+      "df": 13.0
+    },
+    "cancel_pp": {
+      "estimate": -0.4237535419007781,
+      "se": 0.25452266512294264,
+      "ci_low": -0.9736163299917586,
+      "ci_high": 0.12610924619020247,
+      "p_value": 0.11983596104027215,
+      "df": 13.0
+    },
+    "contribution_per_order": {
+      "estimate": -103.24917561007078,
+      "se": 4.535752219245194,
+      "ci_low": -113.04807253800965,
+      "ci_high": -93.45027868213191,
+      "p_value": 7.377019404605463e-12,
+      "df": 13.0
+    },
+    "srm_p": 1.0,
+    "decision": "NO DECISION",
+    "reasons": [
+      "primary Orders: flat"
+    ]
+  },
+  "fee_cut_offpeak/switchback_city_day": {
+    "orders_lift": {
+      "estimate": 0.12151035322777086,
+      "se": 0.04708143711475038,
+      "ci_low": 0.01979709218384018,
+      "ci_high": 0.22322361427170154,
+      "p_value": 0.022819612896155854,
+      "df": 13.0
+    },
+    "gmv_lift": {
+      "estimate": 0.11485958656923666,
+      "se": 0.042546390126163215,
+      "ci_low": 0.02294369889503567,
+      "ci_high": 0.20677547424343765,
+      "p_value": 0.01820674536160247,
+      "df": 13.0
+    },
+    "contribution_lift": {
+      "estimate": 0.06133669265615707,
+      "se": 0.04040558694314164,
+      "ci_low": -0.02595427092178834,
+      "ci_high": 0.14862765623410248,
+      "p_value": 0.1529460909733332,
+      "df": 13.0
+    },
+    "eta_min": {
+      "estimate": 2.267233288742929,
+      "se": 3.2048978644776036,
+      "ci_low": -4.65652760483902,
+      "ci_high": 9.190994182324879,
+      "p_value": 0.49178889226263656,
+      "df": 13.0
+    },
+    "late_pp": {
+      "estimate": 5.618716392680753,
+      "se": 7.745455945673245,
+      "ci_low": -11.114323862365094,
+      "ci_high": 22.3517566477266,
+      "p_value": 0.48104928722618523,
+      "df": 13.0
+    },
+    "cancel_pp": {
+      "estimate": 0.5526534533062486,
+      "se": 0.8742475041626412,
+      "ci_low": -1.336043452677545,
+      "ci_high": 2.441350359290042,
+      "p_value": 0.5382497152294535,
+      "df": 13.0
+    },
+    "contribution_per_order": {
+      "estimate": -88.8983400930972,
+      "se": 2.467332246033623,
+      "ci_low": -94.22868734250818,
+      "ci_high": -83.56799284368623,
+      "p_value": 2.0622637417904053e-14,
+      "df": 13.0
+    },
+    "srm_p": 1.0,
+    "decision": "DON'T SHIP",
+    "reasons": [
+      "primary Orders: win",
+      "guardrail Late-delivery rate cannot rule out harm above 2 pp",
+      "guardrail Delivery time cannot rule out harm above 2 min",
+      "guardrail Cancellation rate cannot rule out harm above 0.5 pp"
     ]
   }
 }

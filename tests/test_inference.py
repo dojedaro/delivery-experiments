@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 import statsmodels.api as sm
 
-from deliveryexp.analysis import FIELDS, cluster_matrix, cr2_scores, fwl_effects, ri_test, switchback_readout
+from deliveryexp.analysis import cluster_matrix, cr2_scores, fwl_effects, ri_test, switchback_readout
 from deliveryexp.config import FEE_CUT, MarketConfig
 from deliveryexp.experiments import RunSpec, ground_truth, run_design
-from deliveryexp.simulator import build_city
+from deliveryexp.simulator import FIELDS, build_city
 from deliveryexp.stats import FixedEffectsProjector
 
 
@@ -35,8 +35,8 @@ def test_randomization_inference_is_exact_when_every_assignment_is_enumerated():
     ys = _toy_outcomes(rng, n)
     assert set(ys) == set(FIELDS)
     allz = np.array([a for a in itertools.product([0.0, 1.0], repeat=n) if 2 <= sum(a) <= n - 2]).T
-    b, s, m, *_ = fwl_effects(proj, cmat, ys, allz)
-    stats = switchback_readout(b, s, m, corr)
+    fit = fwl_effects(proj, cmat, ys, allz)
+    stats = switchback_readout(fit.beta, fit.score, fit.mean_c, corr)
     for name in ("orders_lift", "eta_min", "late_pp"):
         est, se = stats[name]
         p = np.array([ri_test(est[i], se[i], est, se)[0] for i in range(est.size)])
@@ -62,12 +62,12 @@ def test_randomization_inference_p_values_are_uniform_under_the_null_with_few_cl
         d_obs = (rng.random((n, 1)) < 0.5).astype(float)
         if d_obs.sum() in (0, n):
             continue
-        b, s, m, *_ = fwl_effects(proj, cmat, ys, d_obs)
-        est, se = switchback_readout(b, s, m, corr)["orders_lift"]
+        fit = fwl_effects(proj, cmat, ys, d_obs)
+        est, se = switchback_readout(fit.beta, fit.score, fit.mean_c, corr)["orders_lift"]
         draws = (rng.random((n, 300)) < 0.5).astype(float)
         draws = draws[:, (draws.sum(0) > 0) & (draws.sum(0) < n)]
-        bp, sp, mp, *_ = fwl_effects(proj, cmat, ys, draws)
-        est_p, se_p = switchback_readout(bp, sp, mp, corr)["orders_lift"]
+        pf = fwl_effects(proj, cmat, ys, draws)
+        est_p, se_p = switchback_readout(pf.beta, pf.score, pf.mean_c, corr)["orders_lift"]
         p_ri.append(ri_test(est[0], se[0], est_p, se_p)[0])
     p_ri = np.array(p_ri)
     assert 0.02 < np.mean(p_ri < 0.05) < 0.09
@@ -81,8 +81,8 @@ def test_cr2_with_singleton_clusters_equals_hc2():
     y = 1 + 0.5 * d + rng.normal(0, 1 + d, n)
     proj = FixedEffectsProjector(np.ones((n, 1)))
     cmat = cluster_matrix(np.arange(n))
-    _, _, _, dt, sdd, resid = fwl_effects(proj, cmat, {"y": y[:, None]}, d[:, None])
-    score = cr2_scores(proj, cmat, dt[:, 0], sdd[0], {"y": resid["y"][:, 0]})["y"]
+    fit = fwl_effects(proj, cmat, {"y": y[:, None]}, d[:, None])
+    score = cr2_scores(proj, cmat, fit.dt[:, 0], fit.sdd[0], {"y": fit.resid["y"][:, 0]})["y"]
     ref = sm.OLS(y, np.column_stack([np.ones(n), d])).fit(cov_type="HC2")
     assert np.sqrt((score**2).sum()) == pytest.approx(ref.bse[1], rel=1e-8)
 
